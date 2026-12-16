@@ -1,0 +1,6 @@
+{
+  "name": "SÉRA — Mobile Accessories Atelier",
+  "description": "Mobile-first, fluid card-based accessories boutique with dedicated Men's Accessories and Women's Articles single-piece collections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
