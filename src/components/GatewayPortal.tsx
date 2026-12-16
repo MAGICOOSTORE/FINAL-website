@@ -48,6 +48,7 @@ export function GatewayPortal({
       : FALLBACK_GATEWAY_PROMOS;
 
   const rawMenCats = overview?.men.categories ?? [];
+  const rawWomenCats = overview?.women.categories ?? [];
   const rawPacksCats = overview?.packs?.categories ?? [];
 
   const menCategories =
@@ -57,6 +58,13 @@ export function GatewayPortal({
           .map((c) => translateCategory(c, lang))
           .join(' · ')
       : t.nav.menShort;
+  const womenCategories =
+    rawWomenCats.length > 0
+      ? rawWomenCats
+          .slice(0, 3)
+          .map((c) => translateCategory(c, lang))
+          .join(' · ')
+      : t.nav.womenShort;
   const pochettesCategories = t.pochettes.unisex;
   const packsCategories =
     rawPacksCats.length > 0
@@ -172,10 +180,17 @@ export function GatewayPortal({
           <motion.img
             src={
               overview?.men.heroImage ||
-              'images/gateway_men_accessories_1796593053207.jpg'
+              'https://raw.githubusercontent.com/MAGICOOSTORE/FINAL-website/main/public/ad/1.png'
             }
             alt={t.gateway.menImageAlt}
             referrerPolicy="no-referrer"
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.dataset.triedFallback) {
+                target.dataset.triedFallback = 'true';
+                target.src = 'images/gateway_men_ad_1.png';
+              }
+            }}
             initial={{ scale: 1.08 }}
             animate={{ scale: 1 }}
             transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
@@ -230,10 +245,17 @@ export function GatewayPortal({
           <motion.img
             src={
               overview?.women.heroImage ||
-              'images/gateway_women_articles_1796593052986.jpg'
+              'https://raw.githubusercontent.com/MAGICOOSTORE/FINAL-website/main/public/ad/2.png'
             }
             alt={t.gateway.womenImageAlt}
             referrerPolicy="no-referrer"
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.dataset.triedFallback) {
+                target.dataset.triedFallback = 'true';
+                target.src = 'images/gateway_women_ad_2.png';
+              }
+            }}
             initial={{ scale: 1.08 }}
             animate={{ scale: 1 }}
             transition={{ duration: 0.85, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
@@ -249,11 +271,22 @@ export function GatewayPortal({
           />
 
           <div className="relative z-10 p-5 md:p-6 flex flex-col gap-2.5">
+            <div className="flex items-center gap-2 text-xs text-[#EFEAD8] font-medium">
+              <span className="truncate">{womenCategories}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums shrink-0">
+                {t.gateway.womenCountLabel(womenCount)}
+              </span>
+            </div>
+
             <div className="flex items-end justify-between gap-3">
               <div>
                 <h2 className="font-women-display text-2xl sm:text-3xl lg:text-2xl xl:text-[25px] font-semibold text-[#FBF9F3] ltr:tracking-[0.04em] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5">
                   {t.gateway.womenTitle}
                 </h2>
+                <p className="text-xs sm:text-sm text-[#EFEAD8] mt-1">
+                  {t.gateway.womenSubtitle}
+                </p>
               </div>
               <span className="shrink-0 w-10 h-10 rounded-2xl bg-[#FBF9F3] text-[#4A1C21] flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:scale-105 group-hover:bg-[#4A1C21] group-hover:text-[#FBF9F3]">
                 <ArrowUpRight className="w-5 h-5 rtl:-rotate-90" />
@@ -277,10 +310,17 @@ export function GatewayPortal({
           <motion.img
             src={
               overview?.pochettes?.heroImage ||
-              'images/gateway_mobile_pochettes_1796771549824.jpg'
+              'https://raw.githubusercontent.com/MAGICOOSTORE/FINAL-website/main/public/ad/4.png'
             }
             alt={t.gateway.pochettesImageAlt}
             referrerPolicy="no-referrer"
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.dataset.triedFallback) {
+                target.dataset.triedFallback = 'true';
+                target.src = 'images/gateway_pochettes_ad_4.png';
+              }
+            }}
             initial={{ scale: 1.08 }}
             animate={{ scale: 1 }}
             transition={{ duration: 0.85, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
@@ -335,10 +375,17 @@ export function GatewayPortal({
           <motion.img
             src={
               overview?.packs?.heroImage ||
-              'images/gateway_packs_edition_1797312707370.jpg'
+              'https://raw.githubusercontent.com/MAGICOOSTORE/FINAL-website/main/public/ad/3.png'
             }
             alt={t.gateway.packsImageAlt}
             referrerPolicy="no-referrer"
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.dataset.triedFallback) {
+                target.dataset.triedFallback = 'true';
+                target.src = 'images/gateway_packs_ad_3.png';
+              }
+            }}
             initial={{ scale: 1.08 }}
             animate={{ scale: 1 }}
             transition={{ duration: 0.85, delay: 0.18, ease: [0.22, 1, 0.36, 1] }}
