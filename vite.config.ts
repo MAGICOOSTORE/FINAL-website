@@ -5,7 +5,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
-    base: '/magicoostore/',
+    base: '/FINAL-website/',
     plugins: [
       react(),
       tailwindcss(),
