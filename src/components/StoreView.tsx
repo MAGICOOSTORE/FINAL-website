@@ -10,6 +10,7 @@ import {
 } from '../utils/i18n';
 import {
   categoryMatchesFilter,
+  CUSTOM_PACK_PRICE,
   formatSubCategoryLabel,
   getCategoriesForItems,
   getPromotionalItems,
@@ -46,6 +47,7 @@ interface StoreViewProps {
   priceSort?: PriceSortOrder;
   packsTab?: 'ready' | 'custom';
   onPacksTabChange?: (tab: 'ready' | 'custom') => void;
+  customPackPrice?: number;
   onAddCustomPack?: (selectedItems: AccessoryItem[]) => void;
 }
 
@@ -71,6 +73,7 @@ export function StoreView({
   priceSort = 'default',
   packsTab = 'ready',
   onPacksTabChange,
+  customPackPrice = CUSTOM_PACK_PRICE,
   onAddCustomPack,
 }: StoreViewProps) {
   const items = useMemo(
@@ -655,7 +658,9 @@ export function StoreView({
                     className="absolute inset-0 rounded-lg bg-[#2F2219] ring-1 ring-[#E5C690]/40 shadow-xs"
                   />
                 )}
-                <span className="relative z-10">{t.packTabs.customTab}</span>
+                <span className="relative z-10">
+                  {t.packTabs.customTab(customPackPrice)}
+                </span>
               </button>
             </div>
           </div>
@@ -754,6 +759,7 @@ export function StoreView({
             priceSort={priceSort}
             onRetry={loadCatalog}
             onClearSearch={() => setSearchQuery('')}
+            customPackPrice={customPackPrice}
             onAddPack={onAddCustomPack}
           />
         ) : (

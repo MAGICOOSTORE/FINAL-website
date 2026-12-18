@@ -332,11 +332,21 @@ export function formatCustomPackTitle(
   return `${prefix} (${memberNames.join(', ')})`;
 }
 
+export function normalizeCustomPackPrice(
+  price: number | undefined,
+  fallback: number = CUSTOM_PACK_PRICE
+): number {
+  return typeof price === 'number' && Number.isFinite(price) && price > 0
+    ? price
+    : fallback;
+}
+
 export function createCustomPackCartEntry(
   selectedItems: AccessoryItem[],
   options?: {
     id?: string;
     titlePrefix?: string;
+    packPrice?: number;
   }
 ): CartEntry {
   if (selectedItems.length !== CUSTOM_PACK_SIZE) {
@@ -345,6 +355,7 @@ export function createCustomPackCartEntry(
     );
   }
 
+  const resolvedPrice = normalizeCustomPackPrice(options?.packPrice);
   const members: CustomPackMember[] = selectedItems.map((item) => ({
     id: item.id,
     sku: item.sku,
@@ -382,9 +393,9 @@ export function createCustomPackCartEntry(
     databaseSource: 'packs_single',
     name: formatCustomPackTitle(memberNames, options?.titlePrefix),
     category: 'Packs',
-    price: CUSTOM_PACK_PRICE,
+    price: resolvedPrice,
     originalPrice:
-      individualTotal > CUSTOM_PACK_PRICE ? individualTotal : undefined,
+      individualTotal > resolvedPrice ? individualTotal : undefined,
     material: 'Pack Personnalisé (3 pièces)',
     finish: 'Sélection Client',
     stock: Math.max(1, minStock),
@@ -402,6 +413,45 @@ export function createCustomPackCartEntry(
     item: packItem,
     quantity: 1,
   };
+}
+
+export function syncCartCustomPackPrices(
+  entries: CartEntry[],
+  packPrice: number
+): CartEntry[] {
+  const resolvedPrice = normalizeCustomPackPrice(packPrice);
+  let changed = false;
+
+  const updated = entries.map((entry) => {
+    if (!isCustomPackEntry(entry)) return entry;
+    const individualTotal = Array.isArray(entry.item.packItems)
+      ? entry.item.packItems.reduce(
+          (sum, member) => sum + (Number.isFinite(member.price) ? member.price : 0),
+          0
+        )
+      : entry.item.originalPrice ?? 0;
+    const nextOriginalPrice =
+      individualTotal > resolvedPrice ? individualTotal : undefined;
+
+    if (
+      entry.item.price === resolvedPrice &&
+      entry.item.originalPrice === nextOriginalPrice
+    ) {
+      return entry;
+    }
+
+    changed = true;
+    return {
+      ...entry,
+      item: {
+        ...entry.item,
+        price: resolvedPrice,
+        originalPrice: nextOriginalPrice,
+      },
+    };
+  });
+
+  return changed ? updated : entries;
 }
 
 export function computeCartSummary(

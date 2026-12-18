@@ -17,6 +17,7 @@ import type {
 import {
   buildStoreOverview,
   fetchCatalogFromApi,
+  fetchPackPriceFromApi,
   inferDivisionFromCategory,
 } from './utils/catalogApi';
 import {
@@ -30,11 +31,13 @@ import {
 import {
   computeCartSummary,
   createCustomPackCartEntry,
+  CUSTOM_PACK_PRICE,
   CUSTOM_PACK_SIZE,
   getCategoriesForItems,
   getSubCategoriesForItems,
   itemBelongsToDivision,
   parseStoreFromSearch,
+  syncCartCustomPackPrices,
 } from './utils/storeLogic';
 
 const FLOW_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -94,6 +97,22 @@ export default function App() {
       fetchAbortRef.current?.abort();
     };
   }, [loadCatalog]);
+
+  const [customPackPrice, setCustomPackPrice] = useState<number>(CUSTOM_PACK_PRICE);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchPackPriceFromApi(controller.signal, CUSTOM_PACK_PRICE).then(
+      (price) => {
+        if (controller.signal.aborted) return;
+        setCustomPackPrice(price);
+        setCart((prev) => syncCartCustomPackPrices(prev, price));
+      }
+    );
+    return () => {
+      controller.abort();
+    };
+  }, []);
 
   const overview = useMemo(() => buildStoreOverview(allItems), [allItems]);
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -308,6 +327,7 @@ export default function App() {
     if (selectedItems.length !== CUSTOM_PACK_SIZE) return;
     const packEntry = createCustomPackCartEntry(selectedItems, {
       titlePrefix: t.packTabs.customPackPrefix,
+      packPrice: customPackPrice,
     });
 
     const existing = cart.find((entry) => entry.item.id === packEntry.item.id);
@@ -324,13 +344,21 @@ export default function App() {
         }
         return prev.map((entry) =>
           entry.item.id === packEntry.item.id
-            ? { ...entry, quantity: entry.quantity + 1 }
+            ? {
+                ...entry,
+                item: {
+                  ...entry.item,
+                  price: packEntry.item.price,
+                  originalPrice: packEntry.item.originalPrice,
+                },
+                quantity: entry.quantity + 1,
+              }
             : entry
         );
       }
       return [...prev, packEntry];
     });
-    showNotice(t.notices.packAddedToBag);
+    showNotice(t.notices.packAddedToBag(packEntry.item.price));
   };
 
   const handleOrderPromoItem = (item: AccessoryItem) => {
@@ -620,6 +648,7 @@ export default function App() {
                 priceSort={priceSort}
                 packsTab={packsTab}
                 onPacksTabChange={setPacksTab}
+                customPackPrice={customPackPrice}
                 onAddCustomPack={handleAddCustomPack}
               />
             </motion.div>

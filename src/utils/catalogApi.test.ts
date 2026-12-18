@@ -4,6 +4,8 @@ import {
   buildStoreOverview,
   extractDirectImageUrl,
   extractImageUrls,
+  fetchPackPriceFromApi,
+  GOOGLE_SHEETS_API_URL,
   inferDivisionFromCategory,
   inferDivisionsFromCategory,
   isImgbbPageUrl,
@@ -11,6 +13,7 @@ import {
   normalizeApiProduct,
   parseApiPrice,
   parseCsvCatalog,
+  parsePackPriceResponse,
 } from './catalogApi';
 
 test('parseApiPrice parses numbers and numeric strings cleanly', () => {
@@ -408,6 +411,72 @@ test('handles isPromo boolean/TRUE string, promoEndDate expiration, PROMOTION+FE
   assert.deepEqual(promoWomen.divisions, ['women']);
   assert.equal(promoWomen.division, 'women');
 });
+
+test('parsePackPriceResponse validates data.pack_price and falls back to 250 on invalid payloads', () => {
+  assert.equal(parsePackPriceResponse({ pack_price: 220 }), 220);
+  assert.equal(parsePackPriceResponse({ pack_price: 199.5 }), 199.5);
+  assert.equal(parsePackPriceResponse({ pack_price: '299' }), 299);
+  assert.equal(parsePackPriceResponse({ pack_price: ' 215 DHS ' }), 215);
+  assert.equal(parsePackPriceResponse({ pack_price: '240 MAD' }), 240);
+  assert.equal(parsePackPriceResponse({ pack_price: '199,50' }), 199.5);
+  assert.equal(parsePackPriceResponse({ pack_price: '1,200' }), 1200);
+
+  assert.equal(parsePackPriceResponse({ pack_price: 0 }), 250);
+  assert.equal(parsePackPriceResponse({ pack_price: -50 }), 250);
+  assert.equal(parsePackPriceResponse({ pack_price: Number.NaN }), 250);
+  assert.equal(parsePackPriceResponse({ pack_price: Number.POSITIVE_INFINITY }), 250);
+  assert.equal(parsePackPriceResponse({ pack_price: '' }), 250);
+  assert.equal(parsePackPriceResponse({ pack_price: 'abc' }), 250);
+  assert.equal(parsePackPriceResponse({ pack_price: '250abc' }), 250);
+  assert.equal(parsePackPriceResponse({ pack_price: null }), 250);
+  assert.equal(parsePackPriceResponse({ pack_price: true }), 250);
+  assert.equal(parsePackPriceResponse({}), 250);
+  assert.equal(parsePackPriceResponse(null), 250);
+  assert.equal(parsePackPriceResponse([]), 250);
+});
+
+test('fetchPackPriceFromApi calls GET ?action=get_pack_price and falls back to 250 on failure', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    let seenUrl = '';
+    let seenMethod = '';
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seenUrl = String(input);
+      seenMethod = init?.method ?? 'GET';
+      return new Response(JSON.stringify({ pack_price: 220 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    const dynamicPrice = await fetchPackPriceFromApi();
+    assert.equal(dynamicPrice, 220);
+    assert.equal(seenMethod, 'GET');
+    assert.equal(seenUrl, `${GOOGLE_SHEETS_API_URL}?action=get_pack_price`);
+
+    // HTTP error -> fallback 250
+    globalThis.fetch = (async () => new Response('Server error', { status: 500 })) as typeof fetch;
+    assert.equal(await fetchPackPriceFromApi(), 250);
+
+    // Invalid JSON -> fallback 250
+    globalThis.fetch = (async () => new Response('<html>oops</html>', { status: 200 })) as typeof fetch;
+    assert.equal(await fetchPackPriceFromApi(), 250);
+
+    // Invalid pack_price value -> fallback 250
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ pack_price: 'invalid' }), { status: 200 })) as typeof fetch;
+    assert.equal(await fetchPackPriceFromApi(), 250);
+
+    // Network rejection -> fallback 250
+    globalThis.fetch = (async () => {
+      throw new Error('Network down');
+    }) as typeof fetch;
+    assert.equal(await fetchPackPriceFromApi(), 250);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 
 
 

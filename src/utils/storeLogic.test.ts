@@ -11,6 +11,8 @@ import {
   createLocalOrderRecord,
   CUSTOM_PACK_PRICE,
   CUSTOM_PACK_SIZE,
+  normalizeCustomPackPrice,
+  syncCartCustomPackPrices,
   filterStoreItems,
   formatCurrency,
   formatCustomPackTitle,
@@ -418,4 +420,60 @@ test('custom pack helpers return all available individual items, toggle up to 3,
   assert.ok(whatsapp.includes('Pochette Sable'));
   assert.ok(whatsapp.includes('250 MAD'));
 });
+
+test('dynamic custom pack pricing updates cart entries, totals, WhatsApp output, and syncs existing cart packs', () => {
+  assert.equal(normalizeCustomPackPrice(220), 220);
+  assert.equal(normalizeCustomPackPrice(0), 250);
+  assert.equal(normalizeCustomPackPrice(-10), 250);
+  assert.equal(normalizeCustomPackPrice(Number.NaN), 250);
+  assert.equal(normalizeCustomPackPrice(undefined), 250);
+
+  const p1: AccessoryItem = { ...sampleMenItems[0], id: 'dp-1', name: 'Item A', price: 100, stock: 5 };
+  const p2: AccessoryItem = { ...sampleMenItems[0], id: 'dp-2', name: 'Item B', price: 120, stock: 5 };
+  const p3: AccessoryItem = { ...sampleMenItems[0], id: 'dp-3', name: 'Item C', price: 150, stock: 5 };
+  const regularEntry: CartEntry = { item: p1, quantity: 2 };
+
+  const pack220 = createCustomPackCartEntry([p1, p2, p3], { packPrice: 220 });
+  assert.equal(pack220.item.price, 220);
+  assert.equal(pack220.item.originalPrice, 370);
+  assert.equal(computeCartSummary([pack220, regularEntry]).total, 420);
+
+  // When packPrice >= individual total, originalPrice should be omitted
+  const pack400 = createCustomPackCartEntry([p1, p2, p3], { packPrice: 400 });
+  assert.equal(pack400.item.price, 400);
+  assert.equal(pack400.item.originalPrice, undefined);
+
+  // Invalid packPrice falls back to 250
+  const packInvalid = createCustomPackCartEntry([p1, p2, p3], { packPrice: -5 });
+  assert.equal(packInvalid.item.price, 250);
+
+  // syncCartCustomPackPrices preserves array reference when already matching
+  const cart: CartEntry[] = [pack220, regularEntry];
+  assert.equal(syncCartCustomPackPrices(cart, 220), cart);
+
+  // syncCartCustomPackPrices updates only pack entries and recalculates originalPrice
+  const syncedUp = syncCartCustomPackPrices(cart, 390);
+  assert.notEqual(syncedUp, cart);
+  assert.equal(syncedUp[0].item.price, 390);
+  assert.equal(syncedUp[0].item.originalPrice, undefined);
+  assert.equal(syncedUp[1], regularEntry);
+  assert.equal(computeCartSummary(syncedUp).total, 590);
+
+  const syncedDown = syncCartCustomPackPrices(syncedUp, 199);
+  assert.equal(syncedDown[0].item.price, 199);
+  assert.equal(syncedDown[0].item.originalPrice, 370);
+
+  const order = createLocalOrderRecord(
+    {
+      fullName: 'Omar Tazi',
+      phone: '0660972451',
+      address: '5 Avenue Hassan II',
+      city: 'Rabat',
+    },
+    [pack220],
+    'MG-5001'
+  );
+  assert.ok(buildWhatsAppOrderMessage(order).includes('220 MAD'));
+});
+
 

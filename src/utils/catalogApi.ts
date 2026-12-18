@@ -5,6 +5,7 @@ import type {
   StoreOverview,
 } from '../types/store';
 import {
+  CUSTOM_PACK_PRICE,
   getPromotionalItems,
   isPromoDateActive,
   itemBelongsToDivision,
@@ -666,5 +667,71 @@ export async function fetchCatalogFromApi(
       return parseCsvCatalog(trimmed);
     }
     throw new Error('Unexpected catalog payload format.');
+  }
+}
+
+export function parsePackPriceResponse(
+  payload: unknown,
+  fallback: number = CUSTOM_PACK_PRICE
+): number {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return fallback;
+  }
+
+  const raw = (payload as Record<string, unknown>).pack_price;
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) && raw > 0 ? raw : fallback;
+  }
+
+  if (typeof raw === 'string') {
+    const withoutUnit = raw
+      .trim()
+      .replace(/\s*(?:dhs?|mad)\s*$/i, '')
+      .trim();
+    if (!withoutUnit) {
+      return fallback;
+    }
+
+    let normalized = withoutUnit;
+    if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(withoutUnit)) {
+      normalized = withoutUnit.replace(/,/g, '');
+    } else if (/^\d+,\d{1,2}$/.test(withoutUnit)) {
+      normalized = withoutUnit.replace(',', '.');
+    }
+
+    if (!/^\d+(?:\.\d+)?$/.test(normalized)) {
+      return fallback;
+    }
+
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  }
+
+  return fallback;
+}
+
+export async function fetchPackPriceFromApi(
+  signal?: AbortSignal,
+  fallback: number = CUSTOM_PACK_PRICE
+): Promise<number> {
+  try {
+    const url = new URL(GOOGLE_SHEETS_API_URL);
+    url.searchParams.set('action', 'get_pack_price');
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      redirect: 'follow',
+      cache: 'no-store',
+      signal,
+    });
+
+    if (!response.ok) {
+      return fallback;
+    }
+
+    const payload: unknown = await response.json();
+    return parsePackPriceResponse(payload, fallback);
+  } catch {
+    return fallback;
   }
 }

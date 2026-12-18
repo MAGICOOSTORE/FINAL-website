@@ -218,15 +218,15 @@ export interface TranslationBundle {
   packTabs: {
     tablistAria: string;
     readyTab: string;
-    customTab: string;
-    customHeading: string;
-    customSubtitle: string;
+    customTab: (price: number) => string;
+    customHeading: (price: number) => string;
+    customSubtitle: (price: number) => string;
     availableCount: (count: number) => string;
     filterAll: string;
     filterAria: string;
     progressLabel: (count: number, max: number) => string;
-    progressComplete: string;
-    addPackCta: string;
+    progressComplete: (price: number) => string;
+    addPackCta: (price: number) => string;
     chooseLabel: string;
     selectedLabel: string;
     packFullLabel: string;
@@ -244,7 +244,7 @@ export interface TranslationBundle {
   };
   notices: {
     addedToBag: (name: string) => string;
-    packAddedToBag: string;
+    packAddedToBag: (price: number) => string;
     maxStockReached: (name: string) => string;
   };
   footer: {
@@ -461,16 +461,16 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     packTabs: {
       tablistAria: 'Packs sections',
       readyTab: 'Ready Packs',
-      customTab: 'Build a Pack (3 = 250 DHS)',
-      customHeading: 'Build Your Pack (3 pieces = 250 DHS)',
-      customSubtitle:
-        'Select any 3 individual products from the store in one click for a fixed price of 250 DHS.',
+      customTab: (price) => `Build a Pack (3 = ${price} DHS)`,
+      customHeading: (price) => `Build Your Pack (3 pieces = ${price} DHS)`,
+      customSubtitle: (price) =>
+        `Select any 3 individual products from the store in one click for a fixed price of ${price} DHS.`,
       availableCount: (count) => `${count} available ${count === 1 ? 'product' : 'products'}`,
       filterAll: 'All',
       filterAria: 'Filter products by section',
       progressLabel: (count, max) => `${count}/${max} products selected`,
-      progressComplete: '3/3: Pack complete at 250 DHS!',
-      addPackCta: 'Add Pack to Bag (250 DHS)',
+      progressComplete: (price) => `3/3: Pack complete at ${price} DHS!`,
+      addPackCta: (price) => `Add Pack to Bag (${price} DHS)`,
       chooseLabel: 'Select',
       selectedLabel: 'Selected',
       packFullLabel: 'Pack full',
@@ -490,7 +490,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     },
     notices: {
       addedToBag: (name) => `Added ${name} to bag`,
-      packAddedToBag: 'Custom pack (250 DHS) added to bag',
+      packAddedToBag: (price) => `Custom pack (${price} DHS) added to bag`,
       maxStockReached: (name) => `Maximum available stock reached for ${name}`,
     },
     footer: {
@@ -724,17 +724,17 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     packTabs: {
       tablistAria: 'Sections des packs',
       readyTab: 'Packs Prêts',
-      customTab: 'Composer mon Pack (3 = 250 DHS)',
-      customHeading: 'Composer mon Pack (3 pièces = 250 DHS)',
-      customSubtitle:
-        'Sélectionnez jusqu’à 3 produits individuels parmi tout le store en un clic pour un prix fixe de 250 DHS.',
+      customTab: (price) => `Composer mon Pack (3 = ${price} DHS)`,
+      customHeading: (price) => `Composer mon Pack (3 pièces = ${price} DHS)`,
+      customSubtitle: (price) =>
+        `Sélectionnez jusqu’à 3 produits individuels parmi tout le store en un clic pour un prix fixe de ${price} DHS.`,
       availableCount: (count) =>
         `${count} ${count <= 1 ? 'produit disponible' : 'produits disponibles'}`,
       filterAll: 'Tout',
       filterAria: 'Filtrer les produits par rayon',
       progressLabel: (count, max) => `${count}/${max} produits choisis`,
-      progressComplete: '3/3 : Pack complet à 250 DHS !',
-      addPackCta: 'Ajouter le Pack au Panier (250 DHS)',
+      progressComplete: (price) => `3/3 : Pack complet à ${price} DHS !`,
+      addPackCta: (price) => `Ajouter le Pack au Panier (${price} DHS)`,
       chooseLabel: 'Choisir',
       selectedLabel: 'Sélectionné',
       packFullLabel: 'Pack complet',
@@ -754,7 +754,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     },
     notices: {
       addedToBag: (name) => `${name} ajouté au panier`,
-      packAddedToBag: 'Pack personnalisé (250 DHS) ajouté au panier',
+      packAddedToBag: (price) => `Pack personnalisé (${price} DHS) ajouté au panier`,
       maxStockReached: (name) => `Stock maximal disponible atteint pour ${name}`,
     },
     footer: {
@@ -1331,16 +1331,16 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     packTabs: {
       tablistAria: 'أقسام الباقات',
       readyTab: 'باقات جاهزة',
-      customTab: 'كوّن باقتك (3 = 250 درهم)',
-      customHeading: 'كوّن باقتك (3 قطع = 250 درهم)',
-      customSubtitle:
-        'اختر 3 منتجات فردية من المتجر بنقرة واحدة بسعر ثابت قدره 250 درهم.',
+      customTab: (price) => `كوّن باقتك (3 = ${price} درهم)`,
+      customHeading: (price) => `كوّن باقتك (3 قطع = ${price} درهم)`,
+      customSubtitle: (price) =>
+        `اختر 3 منتجات فردية من المتجر بنقرة واحدة بسعر ثابت قدره ${price} درهم.`,
       availableCount: (count) => `${count} منتجات متوفرة`,
       filterAll: 'الكل',
       filterAria: 'تصفية المنتجات حسب القسم',
       progressLabel: (count, max) => `${count}/${max} منتجات مختارة`,
-      progressComplete: '3/3 : الباقة مكتملة بسعر 250 درهم!',
-      addPackCta: 'إضافة الباقة إلى السلة (250 درهم)',
+      progressComplete: (price) => `3/3 : الباقة مكتملة بسعر ${price} درهم!`,
+      addPackCta: (price) => `إضافة الباقة إلى السلة (${price} درهم)`,
       chooseLabel: 'اختيار',
       selectedLabel: 'تم الاختيار',
       packFullLabel: 'الباقة مكتملة',
@@ -1359,7 +1359,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     },
     notices: {
       addedToBag: (name) => `تمت إضافة ${name} إلى الحقيبة`,
-      packAddedToBag: 'تمت إضافة الباقة المخصصة (250 درهم) إلى السلة',
+      packAddedToBag: (price) => `تمت إضافة الباقة المخصصة (${price} درهم) إلى السلة`,
       maxStockReached: (name) => `تم بلوغ الحد الأقصى المتاح من ${name}`,
     },
     footer: {

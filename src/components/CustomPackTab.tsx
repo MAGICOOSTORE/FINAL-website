@@ -30,6 +30,7 @@ interface CustomPackTabProps {
   priceSort: PriceSortOrder;
   onRetry: () => void;
   onClearSearch: () => void;
+  customPackPrice?: number;
   onAddPack: (selectedItems: AccessoryItem[]) => void;
 }
 
@@ -42,6 +43,7 @@ export function CustomPackTab({
   priceSort,
   onRetry,
   onClearSearch,
+  customPackPrice = CUSTOM_PACK_PRICE,
   onAddPack,
 }: CustomPackTabProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -125,7 +127,7 @@ export function CustomPackTab({
     0
   );
   const savings = isComplete
-    ? Math.max(0, individualTotal - CUSTOM_PACK_PRICE)
+    ? Math.max(0, individualTotal - customPackPrice)
     : 0;
 
   const handleToggleItem = (item: AccessoryItem) => {
@@ -157,7 +159,7 @@ export function CustomPackTab({
   };
 
   const progressText = isComplete
-    ? t.packTabs.progressComplete
+    ? t.packTabs.progressComplete(customPackPrice)
     : t.packTabs.progressLabel(selectedCount, CUSTOM_PACK_SIZE);
 
   const stickyProgressBar =
@@ -167,7 +169,7 @@ export function CustomPackTab({
             dir={dir}
             data-testid="pack-progress-bar"
             role="region"
-            aria-label={t.packTabs.customHeading}
+            aria-label={t.packTabs.customHeading(customPackPrice)}
             className="fixed bottom-0 inset-x-0 z-40 bg-[#FAF6EE]/97 backdrop-blur-md border-t border-[#2F2219]/18 shadow-[0_-8px_28px_rgba(36,27,21,0.12)] text-[#241B15]"
           >
             {/* 3-segment slim progress indicator */}
@@ -294,7 +296,7 @@ export function CustomPackTab({
                   }`}
                 >
                   <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{t.packTabs.addPackCta}</span>
+                  <span>{t.packTabs.addPackCta(customPackPrice)}</span>
                 </button>
               </div>
             </div>
@@ -314,10 +316,10 @@ export function CustomPackTab({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
         <div className="space-y-1 max-w-2xl">
           <h2 className="text-lg sm:text-xl font-semibold text-[#241B15] tracking-tight">
-            {t.packTabs.customHeading}
+            {t.packTabs.customHeading(customPackPrice)}
           </h2>
           <p className="text-xs sm:text-sm text-[#59483B] leading-relaxed">
-            {t.packTabs.customSubtitle}
+            {t.packTabs.customSubtitle(customPackPrice)}
           </p>
         </div>
         {!loading && !error && (
