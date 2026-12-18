@@ -7,14 +7,20 @@ import {
   categoryMatchesFilter,
   computeCartSummary,
   computeDiscountPercent,
+  createCustomPackCartEntry,
   createLocalOrderRecord,
+  CUSTOM_PACK_PRICE,
+  CUSTOM_PACK_SIZE,
   filterStoreItems,
   formatCurrency,
+  formatCustomPackTitle,
   formatSubCategoryLabel,
   getCategoriesForItems,
+  getIndividualStoreItems,
   getMobilePochettes,
   getPromotionalItems,
   getSubCategoriesForItems,
+  isCustomPackEntry,
   isPromoDateActive,
   isPromotionalItem,
   itemBelongsToDivision,
@@ -22,6 +28,7 @@ import {
   parseCategoryTokens,
   parseStoreFromSearch,
   sortStoreItems,
+  togglePackSelection,
   validateOrderInput,
 } from './storeLogic';
 
@@ -314,7 +321,7 @@ test('createLocalOrderRecord and WhatsApp URL builder format order details clean
   assert.ok(message.includes('Yassine Bennani'));
   assert.ok(message.includes('4,200 MAD'));
   const defaultUrl = buildWhatsAppOrderUrl(message);
-  assert.ok(defaultUrl.startsWith('https://wa.me/212674467757?text='));
+  assert.ok(defaultUrl.startsWith('https://wa.me/212660972451?text='));
   const url = buildWhatsAppOrderUrl(message, '+212 600 112233');
   assert.ok(url.startsWith('https://wa.me/212600112233?text='));
   assert.ok(decodeURIComponent(url).includes('MG-2026'));
@@ -345,3 +352,70 @@ test('sortStoreItems orders products from most expensive to cheapest and vice ve
     ['p-mid', 'p-high', 'p-low']
   );
 });
+
+test('custom pack helpers return all available individual items, toggle up to 3, price pack at 250 DHS, and detail WhatsApp', () => {
+  assert.equal(CUSTOM_PACK_SIZE, 3);
+  assert.equal(CUSTOM_PACK_PRICE, 250);
+
+  const p1: AccessoryItem = { ...sampleMenItems[0], id: 'ind-1', sku: 'MG-101', name: 'Bracelet Cuir', division: 'men', divisions: ['men'], price: 120, stock: 5 };
+  const p2: AccessoryItem = { ...sampleMenItems[0], id: 'ind-2', sku: 'MG-102', name: 'Bague Dorée', division: 'women', divisions: ['women'], price: 140, stock: 3 };
+  const p3: AccessoryItem = { ...sampleMenItems[0], id: 'ind-3', sku: 'MG-103', name: 'Pochette Sable', division: 'pochettes', divisions: ['pochettes'], price: 110, stock: 4 };
+  const p4: AccessoryItem = { ...sampleMenItems[0], id: 'ind-4', sku: 'MG-104', name: 'Collier Acier', division: 'men', divisions: ['men', 'packs'], price: 95, stock: 2 };
+  const outOfStock: AccessoryItem = { ...sampleMenItems[1], id: 'oos-1', name: 'Montre Épuisée', division: 'men', divisions: ['men'], price: 200, stock: 0 };
+  const readyPack: AccessoryItem = { ...sampleMenItems[1], id: 'pack-1', name: 'Pack Duo Prêt', division: 'packs', divisions: ['packs'], databaseSource: 'packs_single', category: 'PACKS', price: 299, stock: 5 };
+
+  assert.deepEqual(
+    getIndividualStoreItems([p1, readyPack, p2, outOfStock, p3, p4]).map((i) => i.id),
+    ['ind-1', 'ind-2', 'ind-3', 'ind-4']
+  );
+
+  let selected: string[] = [];
+  selected = togglePackSelection(selected, 'ind-1');
+  selected = togglePackSelection(selected, 'ind-2');
+  selected = togglePackSelection(selected, 'ind-1');
+  assert.deepEqual(selected, ['ind-2']);
+  selected = togglePackSelection(selected, 'ind-1');
+  selected = togglePackSelection(selected, 'ind-3');
+  assert.deepEqual(selected, ['ind-2', 'ind-1', 'ind-3']);
+  assert.deepEqual(togglePackSelection(selected, 'ind-4'), ['ind-2', 'ind-1', 'ind-3']);
+
+  assert.equal(
+    formatCustomPackTitle(['A', 'B', 'C']),
+    'Pack Personnalisé (A, B, C)'
+  );
+  assert.throws(() => createCustomPackCartEntry([p1, p2]));
+  assert.throws(() => createCustomPackCartEntry([p1, p2, p3, p4]));
+
+  const packEntry = createCustomPackCartEntry([p1, p2, p3]);
+  assert.equal(isCustomPackEntry(packEntry), true);
+  assert.equal(packEntry.type, 'pack');
+  assert.equal(packEntry.item.price, 250);
+  assert.equal(packEntry.item.originalPrice, 370);
+  assert.equal(packEntry.item.stock, 3);
+  assert.equal(
+    packEntry.item.name,
+    'Pack Personnalisé (Bracelet Cuir, Bague Dorée, Pochette Sable)'
+  );
+  assert.equal(createCustomPackCartEntry([p3, p1, p2]).item.id, packEntry.item.id);
+
+  assert.equal(computeCartSummary([packEntry]).total, 250);
+  assert.equal(computeCartSummary([packEntry, { item: readyPack, quantity: 1 }]).total, 549);
+
+  const order = createLocalOrderRecord(
+    {
+      fullName: 'Salma Idrissi',
+      phone: '0660112233',
+      address: '12 Boulevard Zerktouni',
+      city: 'Casablanca',
+    },
+    [packEntry],
+    'MG-4000'
+  );
+  const whatsapp = buildWhatsAppOrderMessage(order);
+  assert.ok(whatsapp.includes('Pack Personnalisé (Bracelet Cuir, Bague Dorée, Pochette Sable)'));
+  assert.ok(whatsapp.includes('Bracelet Cuir'));
+  assert.ok(whatsapp.includes('Bague Dorée'));
+  assert.ok(whatsapp.includes('Pochette Sable'));
+  assert.ok(whatsapp.includes('250 MAD'));
+});
+

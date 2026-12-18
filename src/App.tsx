@@ -29,6 +29,8 @@ import {
 } from './utils/i18n';
 import {
   computeCartSummary,
+  createCustomPackCartEntry,
+  CUSTOM_PACK_SIZE,
   getCategoriesForItems,
   getSubCategoriesForItems,
   itemBelongsToDivision,
@@ -147,6 +149,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [promoOnly, setPromoOnly] = useState(false);
   const [priceSort, setPriceSort] = useState<PriceSortOrder>('default');
+  const [packsTab, setPacksTab] = useState<'ready' | 'custom'>('ready');
 
   const t = getTranslations(lang);
   const dir = getDirection(lang);
@@ -201,6 +204,9 @@ export default function App() {
     if (!options?.preserveFilters && view !== activeView) {
       setSelectedCategory('All');
       setSelectedSubCategory('All');
+    }
+    if (view !== 'packs') {
+      setPacksTab('ready');
     }
     setActiveView(view);
     setInspectedItem(null);
@@ -298,6 +304,35 @@ export default function App() {
     showNotice(t.notices.addedToBag(localizedName));
   };
 
+  const handleAddCustomPack = (selectedItems: AccessoryItem[]) => {
+    if (selectedItems.length !== CUSTOM_PACK_SIZE) return;
+    const packEntry = createCustomPackCartEntry(selectedItems, {
+      titlePrefix: t.packTabs.customPackPrefix,
+    });
+
+    const existing = cart.find((entry) => entry.item.id === packEntry.item.id);
+    if (existing && existing.quantity >= packEntry.item.stock) {
+      showNotice(t.notices.maxStockReached(packEntry.item.name));
+      return;
+    }
+
+    setCart((prev) => {
+      const current = prev.find((entry) => entry.item.id === packEntry.item.id);
+      if (current) {
+        if (current.quantity >= packEntry.item.stock) {
+          return prev;
+        }
+        return prev.map((entry) =>
+          entry.item.id === packEntry.item.id
+            ? { ...entry, quantity: entry.quantity + 1 }
+            : entry
+        );
+      }
+      return [...prev, packEntry];
+    });
+    showNotice(t.notices.packAddedToBag);
+  };
+
   const handleOrderPromoItem = (item: AccessoryItem) => {
     if (item.stock <= 0) return;
     setCart((prev) => {
@@ -374,6 +409,12 @@ export default function App() {
   const currentDockView: 'gateway' | StoreCollection | 'bag' = bagOpen
     ? 'bag'
     : activeView;
+  const isCustomPackActive =
+    activeView === 'packs' &&
+    packsTab === 'custom' &&
+    !bagOpen &&
+    !notificationsOpen &&
+    !inspectedItem;
   const bagBackLabel =
     activeView === 'men'
       ? t.pdp.backToStore(t.store.menTitle)
@@ -577,6 +618,9 @@ export default function App() {
                 onSelectSubCategory={setSelectedSubCategory}
                 promoOnly={promoOnly}
                 priceSort={priceSort}
+                packsTab={packsTab}
+                onPacksTabChange={setPacksTab}
+                onAddCustomPack={handleAddCustomPack}
               />
             </motion.div>
           )}
@@ -586,6 +630,8 @@ export default function App() {
       {/* Desktop Footer */}
       <footer
         className={`hidden md:block border-t transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isCustomPackActive ? 'pb-20' : ''
+        } ${
           isWomenTheme
             ? 'border-[#4A1C21]/15 bg-[#EFEAD8]'
             : isMenTheme
@@ -684,15 +730,17 @@ export default function App() {
         </div>
       </footer>
 
-      <MobileBottomDock
-        activeView={currentDockView}
-        cartCount={cartSummary.totalQuantity}
-        lang={lang}
-        isWomenTheme={isWomenTheme}
-        theme={activeTheme}
-        onNavigate={navigateTo}
-        onOpenBag={openBagPage}
-      />
+      {!isCustomPackActive && (
+        <MobileBottomDock
+          activeView={currentDockView}
+          cartCount={cartSummary.totalQuantity}
+          lang={lang}
+          isWomenTheme={isWomenTheme}
+          theme={activeTheme}
+          onNavigate={navigateTo}
+          onOpenBag={openBagPage}
+        />
+      )}
 
       {/* Ephemeral Add-to-Bag Feedback Banner */}
       <AnimatePresence>
@@ -705,7 +753,9 @@ export default function App() {
             exit={{ opacity: 0, y: 16 }}
             role="status"
             aria-live="polite"
-            className={`fixed bottom-16 md:bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg whitespace-nowrap cursor-pointer ${
+            className={`fixed ${
+              isCustomPackActive ? 'bottom-36 md:bottom-24' : 'bottom-16 md:bottom-6'
+            } left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg whitespace-nowrap cursor-pointer ${
               isWomenTheme
                 ? 'bg-[#4A1C21] text-[#F7F3E9] ring-1 ring-[#4A1C21]/20'
                 : isMenTheme

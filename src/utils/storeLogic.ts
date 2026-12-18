@@ -2,6 +2,7 @@ import type {
   AccessoryItem,
   CartEntry,
   CheckoutCustomer,
+  CustomPackMember,
   OrderRecord,
   PriceSortOrder,
   StoreCollection,
@@ -11,8 +12,10 @@ import type {
 
 export const FREE_SHIPPING_THRESHOLD = 0;
 export const STANDARD_SHIPPING_FEE = 0;
-export const WHATSAPP_ORDER_PHONE = '212674467757';
-export const WHATSAPP_ORDER_DISPLAY = '+212 674-467757';
+export const CUSTOM_PACK_SIZE = 3;
+export const CUSTOM_PACK_PRICE = 250;
+export const WHATSAPP_ORDER_PHONE = '212660972451';
+export const WHATSAPP_ORDER_DISPLAY = '+212 660-972451';
 
 export function formatCurrency(amount: number): string {
   const formatted = new Intl.NumberFormat('en-US', {
@@ -290,6 +293,117 @@ export function nextCardIndex(
   return (safeCurrent - 1 + totalItems) % totalItems;
 }
 
+export function getIndividualStoreItems(items: AccessoryItem[]): AccessoryItem[] {
+  return items.filter((item) => {
+    if (item.isCustomPack || item.stock <= 0) {
+      return false;
+    }
+    const divisions =
+      Array.isArray(item.divisions) && item.divisions.length > 0
+        ? item.divisions
+        : [item.division];
+    return divisions.some((div) => div !== 'packs');
+  });
+}
+
+export function togglePackSelection(
+  selectedIds: string[],
+  itemId: string,
+  maxSize: number = CUSTOM_PACK_SIZE
+): string[] {
+  if (selectedIds.includes(itemId)) {
+    return selectedIds.filter((id) => id !== itemId);
+  }
+  if (selectedIds.length >= maxSize) {
+    return [...selectedIds];
+  }
+  return [...selectedIds, itemId];
+}
+
+export function isCustomPackEntry(entry: CartEntry): boolean {
+  return entry.type === 'pack' || Boolean(entry.item.isCustomPack);
+}
+
+export function formatCustomPackTitle(
+  memberNames: string[],
+  titlePrefix: string = 'Pack Personnalisé'
+): string {
+  const prefix = titlePrefix.trim() || 'Pack Personnalisé';
+  return `${prefix} (${memberNames.join(', ')})`;
+}
+
+export function createCustomPackCartEntry(
+  selectedItems: AccessoryItem[],
+  options?: {
+    id?: string;
+    titlePrefix?: string;
+  }
+): CartEntry {
+  if (selectedItems.length !== CUSTOM_PACK_SIZE) {
+    throw new Error(
+      `A custom pack requires exactly ${CUSTOM_PACK_SIZE} products (received ${selectedItems.length}).`
+    );
+  }
+
+  const members: CustomPackMember[] = selectedItems.map((item) => ({
+    id: item.id,
+    sku: item.sku,
+    name: item.name,
+    price: item.price,
+    category: item.category,
+    imageUrl: item.imageUrl,
+  }));
+
+  const sortedKey = [...members]
+    .map((member) => member.id)
+    .sort((a, b) => a.localeCompare(b))
+    .join('__');
+
+  const id = options?.id ?? `custom-pack-${sortedKey}`;
+  const memberNames = members.map((member) => member.name);
+  const individualTotal = selectedItems.reduce(
+    (sum, item) => sum + (Number.isFinite(item.price) ? item.price : 0),
+    0
+  );
+  const minStock = Math.min(
+    ...selectedItems.map((item) =>
+      Number.isFinite(item.stock) ? Math.max(0, Math.floor(item.stock)) : 1
+    )
+  );
+  const galleryImages = selectedItems
+    .map((item) => item.imageUrl?.trim())
+    .filter((url): url is string => Boolean(url));
+
+  const packItem: AccessoryItem = {
+    id,
+    sku: 'MG-PACK-3',
+    division: 'packs',
+    divisions: ['packs'],
+    databaseSource: 'packs_single',
+    name: formatCustomPackTitle(memberNames, options?.titlePrefix),
+    category: 'Packs',
+    price: CUSTOM_PACK_PRICE,
+    originalPrice:
+      individualTotal > CUSTOM_PACK_PRICE ? individualTotal : undefined,
+    material: 'Pack Personnalisé (3 pièces)',
+    finish: 'Sélection Client',
+    stock: Math.max(1, minStock),
+    editionLabel: 'Pack 3 Produits',
+    dimensions: '3 articles inclus',
+    description: memberNames.join(', '),
+    imageUrl: galleryImages[0],
+    galleryImages: galleryImages.length > 0 ? galleryImages : undefined,
+    isCustomPack: true,
+    packItems: members,
+  };
+
+  return {
+    type: 'pack',
+    item: packItem,
+    quantity: 1,
+  };
+}
+
 export function computeCartSummary(
   entries: CartEntry[],
   freeThreshold: number = FREE_SHIPPING_THRESHOLD
@@ -374,12 +488,41 @@ export function createLocalOrderRecord(
       databaseSource: item.databaseSource,
       unitPrice: item.price,
       quantity,
+      ...(item.isCustomPack ? { isCustomPack: true } : {}),
+      ...(item.packItems && item.packItems.length > 0
+        ? { packItems: item.packItems }
+        : {}),
     })),
     subtotal: summary.subtotal,
     shippingFee: summary.shippingFee,
     total: summary.total,
     status: 'Confirmed — Preparing Single-Piece Dispatch',
   };
+}
+
+export function formatOrderLineForWhatsApp(
+  line: {
+    id: string;
+    sku: string;
+    name: string;
+    unitPrice: number;
+    quantity: number;
+    isCustomPack?: boolean;
+    packItems?: CustomPackMember[];
+  },
+  localizedNames?: Record<string, string>
+): string[] {
+  const displayName = localizedNames?.[line.id] ?? line.name;
+  const lineTotal = formatCurrency(line.unitPrice * line.quantity);
+  const header = `• ${displayName} (${line.sku}) × ${line.quantity} — ${lineTotal}`;
+  if (line.isCustomPack && line.packItems && line.packItems.length > 0) {
+    const memberLines = line.packItems.map((member) => {
+      const memberName = localizedNames?.[member.id] ?? member.name;
+      return `   - ${memberName} (${member.sku})`;
+    });
+    return [header, ...memberLines];
+  }
+  return [header];
 }
 
 export function buildWhatsAppOrderMessage(
@@ -390,12 +533,9 @@ export function buildWhatsAppOrderMessage(
     `MAGICOO STORE — Order #${order.orderNumber}`,
     '',
     'Items:',
-    ...order.items.map((item) => {
-      const displayName = localizedNames?.[item.id] ?? item.name;
-      return `• ${displayName} (${item.sku}) × ${item.quantity} — ${formatCurrency(
-        item.unitPrice * item.quantity
-      )}`;
-    }),
+    ...order.items.flatMap((item) =>
+      formatOrderLineForWhatsApp(item, localizedNames)
+    ),
     '',
     `Delivery: Free (Cash on Delivery)`,
     `Total: ${formatCurrency(order.total)}`,

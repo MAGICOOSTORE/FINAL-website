@@ -215,8 +215,36 @@ export interface TranslationBundle {
     continueBrowsing: string;
     validationErrors: Record<keyof CheckoutCustomer, string>;
   };
+  packTabs: {
+    tablistAria: string;
+    readyTab: string;
+    customTab: string;
+    customHeading: string;
+    customSubtitle: string;
+    availableCount: (count: number) => string;
+    filterAll: string;
+    filterAria: string;
+    progressLabel: (count: number, max: number) => string;
+    progressComplete: string;
+    addPackCta: string;
+    chooseLabel: string;
+    selectedLabel: string;
+    packFullLabel: string;
+    clearSelection: string;
+    emptySlotAria: (index: number) => string;
+    removeSlotAria: (name: string) => string;
+    toggleItemAria: (name: string, selected: boolean) => string;
+    customPackPrefix: string;
+    packBadgeLabel: string;
+    savingsLabel: (amount: number) => string;
+    emptyTitle: string;
+    emptySubtitle: string;
+    noMatchesTitle: string;
+    noMatchesSubtitle: string;
+  };
   notices: {
     addedToBag: (name: string) => string;
+    packAddedToBag: string;
     maxStockReached: (name: string) => string;
   };
   footer: {
@@ -430,8 +458,39 @@ const BUNDLES: Record<Language, TranslationBundle> = {
         city: 'Please enter your city.',
       },
     },
+    packTabs: {
+      tablistAria: 'Packs sections',
+      readyTab: 'Ready Packs',
+      customTab: 'Build a Pack (3 = 250 DHS)',
+      customHeading: 'Build Your Pack (3 pieces = 250 DHS)',
+      customSubtitle:
+        'Select any 3 individual products from the store in one click for a fixed price of 250 DHS.',
+      availableCount: (count) => `${count} available ${count === 1 ? 'product' : 'products'}`,
+      filterAll: 'All',
+      filterAria: 'Filter products by section',
+      progressLabel: (count, max) => `${count}/${max} products selected`,
+      progressComplete: '3/3: Pack complete at 250 DHS!',
+      addPackCta: 'Add Pack to Bag (250 DHS)',
+      chooseLabel: 'Select',
+      selectedLabel: 'Selected',
+      packFullLabel: 'Pack full',
+      clearSelection: 'Clear',
+      emptySlotAria: (index) => `Empty pack slot ${index}`,
+      removeSlotAria: (name) => `Remove ${name} from pack`,
+      toggleItemAria: (name, selected) =>
+        selected ? `Remove ${name} from your pack` : `Add ${name} to your pack`,
+      customPackPrefix: 'Custom Pack',
+      packBadgeLabel: 'Pack · 3 products',
+      savingsLabel: (amount) => `Save ${Math.round(amount)} DHS`,
+      emptyTitle: 'No individual products available yet',
+      emptySubtitle:
+        'Individual products added to your store catalog will appear here automatically.',
+      noMatchesTitle: 'No matching products',
+      noMatchesSubtitle: 'Try clearing your search or switching sections.',
+    },
     notices: {
       addedToBag: (name) => `Added ${name} to bag`,
+      packAddedToBag: 'Custom pack (250 DHS) added to bag',
       maxStockReached: (name) => `Maximum available stock reached for ${name}`,
     },
     footer: {
@@ -662,8 +721,40 @@ const BUNDLES: Record<Language, TranslationBundle> = {
         city: 'Veuillez saisir votre ville.',
       },
     },
+    packTabs: {
+      tablistAria: 'Sections des packs',
+      readyTab: 'Packs Prêts',
+      customTab: 'Composer mon Pack (3 = 250 DHS)',
+      customHeading: 'Composer mon Pack (3 pièces = 250 DHS)',
+      customSubtitle:
+        'Sélectionnez jusqu’à 3 produits individuels parmi tout le store en un clic pour un prix fixe de 250 DHS.',
+      availableCount: (count) =>
+        `${count} ${count <= 1 ? 'produit disponible' : 'produits disponibles'}`,
+      filterAll: 'Tout',
+      filterAria: 'Filtrer les produits par rayon',
+      progressLabel: (count, max) => `${count}/${max} produits choisis`,
+      progressComplete: '3/3 : Pack complet à 250 DHS !',
+      addPackCta: 'Ajouter le Pack au Panier (250 DHS)',
+      chooseLabel: 'Choisir',
+      selectedLabel: 'Sélectionné',
+      packFullLabel: 'Pack complet',
+      clearSelection: 'Vider',
+      emptySlotAria: (index) => `Emplacement ${index} du pack vide`,
+      removeSlotAria: (name) => `Retirer ${name} du pack`,
+      toggleItemAria: (name, selected) =>
+        selected ? `Retirer ${name} de votre pack` : `Ajouter ${name} à votre pack`,
+      customPackPrefix: 'Pack Personnalisé',
+      packBadgeLabel: 'Pack · 3 produits',
+      savingsLabel: (amount) => `Économie : ${Math.round(amount)} DHS`,
+      emptyTitle: 'Aucun produit individuel disponible',
+      emptySubtitle:
+        'Les produits individuels de votre boutique apparaîtront automatiquement ici.',
+      noMatchesTitle: 'Aucun produit trouvé',
+      noMatchesSubtitle: 'Effacez votre recherche ou changez de rayon.',
+    },
     notices: {
       addedToBag: (name) => `${name} ajouté au panier`,
+      packAddedToBag: 'Pack personnalisé (250 DHS) ajouté au panier',
       maxStockReached: (name) => `Stock maximal disponible atteint pour ${name}`,
     },
     footer: {
@@ -1237,8 +1328,38 @@ const BUNDLES: Record<Language, TranslationBundle> = {
         city: 'يرجى إدخال اسم المدينة.',
       },
     },
+    packTabs: {
+      tablistAria: 'أقسام الباقات',
+      readyTab: 'باقات جاهزة',
+      customTab: 'كوّن باقتك (3 = 250 درهم)',
+      customHeading: 'كوّن باقتك (3 قطع = 250 درهم)',
+      customSubtitle:
+        'اختر 3 منتجات فردية من المتجر بنقرة واحدة بسعر ثابت قدره 250 درهم.',
+      availableCount: (count) => `${count} منتجات متوفرة`,
+      filterAll: 'الكل',
+      filterAria: 'تصفية المنتجات حسب القسم',
+      progressLabel: (count, max) => `${count}/${max} منتجات مختارة`,
+      progressComplete: '3/3 : الباقة مكتملة بسعر 250 درهم!',
+      addPackCta: 'إضافة الباقة إلى السلة (250 درهم)',
+      chooseLabel: 'اختيار',
+      selectedLabel: 'تم الاختيار',
+      packFullLabel: 'الباقة مكتملة',
+      clearSelection: 'مسح',
+      emptySlotAria: (index) => `خانة فارغة رقم ${index} في الباقة`,
+      removeSlotAria: (name) => `إزالة ${name} من الباقة`,
+      toggleItemAria: (name, selected) =>
+        selected ? `إزالة ${name} من باقتك` : `إضافة ${name} إلى باقتك`,
+      customPackPrefix: 'باقة مخصصة',
+      packBadgeLabel: 'باقة · 3 منتجات',
+      savingsLabel: (amount) => `وفّر ${Math.round(amount)} درهم`,
+      emptyTitle: 'لا توجد منتجات فردية متوفرة حالياً',
+      emptySubtitle: 'ستظهر هنا تلقائياً المنتجات الفردية المتاحة في المتجر.',
+      noMatchesTitle: 'لا توجد منتجات مطابقة',
+      noMatchesSubtitle: 'امسح نص البحث أو غيّر القسم.',
+    },
     notices: {
       addedToBag: (name) => `تمت إضافة ${name} إلى الحقيبة`,
+      packAddedToBag: 'تمت إضافة الباقة المخصصة (250 درهم) إلى السلة',
       maxStockReached: (name) => `تم بلوغ الحد الأقصى المتاح من ${name}`,
     },
     footer: {

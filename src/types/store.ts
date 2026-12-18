@@ -42,6 +42,17 @@ export interface AccessoryItem {
   imageUrl?: string;
   galleryImages?: string[];
   svgVariant?: SvgProductVariant;
+  isCustomPack?: boolean;
+  packItems?: CustomPackMember[];
+}
+
+export interface CustomPackMember {
+  id: string;
+  sku: string;
+  name: string;
+  price: number;
+  category?: string;
+  imageUrl?: string;
 }
 
 export interface StoreOverview {
@@ -75,6 +86,7 @@ export interface StoreOverview {
 export interface CartEntry {
   item: AccessoryItem;
   quantity: number;
+  type?: 'product' | 'pack';
 }
 
 export interface CheckoutCustomer {
@@ -101,6 +113,8 @@ export interface OrderRecord {
     databaseSource: DatabaseSource;
     unitPrice: number;
     quantity: number;
+    isCustomPack?: boolean;
+    packItems?: CustomPackMember[];
   }>;
   subtotal: number;
   shippingFee: number;

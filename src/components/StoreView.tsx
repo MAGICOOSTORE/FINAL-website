@@ -19,6 +19,7 @@ import {
   sortStoreItems,
 } from '../utils/storeLogic';
 import { CardDeckBrowser } from './CardDeckBrowser';
+import { CustomPackTab } from './CustomPackTab';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ProductCard } from './ProductCard';
 import { PromoZone } from './PromoZone';
@@ -43,6 +44,9 @@ interface StoreViewProps {
   onSelectSubCategory?: (subCategory: string) => void;
   promoOnly?: boolean;
   priceSort?: PriceSortOrder;
+  packsTab?: 'ready' | 'custom';
+  onPacksTabChange?: (tab: 'ready' | 'custom') => void;
+  onAddCustomPack?: (selectedItems: AccessoryItem[]) => void;
 }
 
 export function StoreView({
@@ -65,6 +69,9 @@ export function StoreView({
   onSelectSubCategory: externalOnSelectSubCategory,
   promoOnly = false,
   priceSort = 'default',
+  packsTab = 'ready',
+  onPacksTabChange,
+  onAddCustomPack,
 }: StoreViewProps) {
   const items = useMemo(
     () => allItems.filter((item) => itemBelongsToDivision(item, division)),
@@ -96,6 +103,8 @@ export function StoreView({
 
   const t = getTranslations(lang);
   const isPochettes = division === 'pochettes';
+  const isPacksDivision = division === 'packs';
+  const isCustomPackTab = isPacksDivision && packsTab === 'custom';
 
   const categories = useMemo(
     () =>
@@ -115,6 +124,7 @@ export function StoreView({
   const showSubCategoryStrip =
     !loading &&
     !error &&
+    !isCustomPackTab &&
     subCategories.length > 1;
 
   useEffect(() => {
@@ -224,7 +234,7 @@ export function StoreView({
       className="max-w-6xl mx-auto px-4 md:px-8 pt-3.5 pb-20 md:pt-6 md:pb-10"
     >
       {/* Head-of-Section Promotional Spotlight Zone */}
-      {!loading && !error && !searchQuery.trim() && promoItems.length > 0 && (
+      {!loading && !error && !isCustomPackTab && !searchQuery.trim() && promoItems.length > 0 && (
         <PromoZone
           items={promoItems}
           lang={lang}
@@ -264,7 +274,7 @@ export function StoreView({
             }`}
           >
             {storeSubtitle}
-            {!loading && !error && (
+            {!loading && !error && !isCustomPackTab && (
               <>
                 {' '}
                 <span aria-hidden="true">·</span>{' '}
@@ -593,6 +603,64 @@ export function StoreView({
           </div>
         )}
 
+        {/* Packs Sub-Section Tabs: Packs Prêts vs Composer mon Pack */}
+        {isPacksDivision && onPacksTabChange && (
+          <div className="pt-1">
+            <div
+              role="tablist"
+              aria-label={t.packTabs.tablistAria}
+              className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-stretch p-1 rounded-xl bg-[#E8DFD1] border border-[#2F2219]/15 gap-1"
+            >
+              <button
+                id="packs-tab-ready"
+                type="button"
+                role="tab"
+                aria-selected={packsTab === 'ready'}
+                aria-controls="packs-panel-ready"
+                data-testid="packs-tab-ready"
+                onClick={() => onPacksTabChange('ready')}
+                className={`relative min-h-[42px] px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center leading-tight flex items-center justify-center transition-colors cursor-pointer ${
+                  packsTab === 'ready'
+                    ? 'text-[#E5C690]'
+                    : 'text-[#59483B] hover:text-[#241B15]'
+                }`}
+              >
+                {packsTab === 'ready' && (
+                  <motion.span
+                    layoutId="packs-section-tab-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-lg bg-[#2F2219] ring-1 ring-[#E5C690]/40 shadow-xs"
+                  />
+                )}
+                <span className="relative z-10">{t.packTabs.readyTab}</span>
+              </button>
+              <button
+                id="packs-tab-custom"
+                type="button"
+                role="tab"
+                aria-selected={packsTab === 'custom'}
+                aria-controls="packs-panel-custom"
+                data-testid="packs-tab-custom"
+                onClick={() => onPacksTabChange('custom')}
+                className={`relative min-h-[42px] px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center leading-tight flex items-center justify-center transition-colors cursor-pointer ${
+                  packsTab === 'custom'
+                    ? 'text-[#E5C690]'
+                    : 'text-[#59483B] hover:text-[#241B15]'
+                }`}
+              >
+                {packsTab === 'custom' && (
+                  <motion.span
+                    layoutId="packs-section-tab-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    className="absolute inset-0 rounded-lg bg-[#2F2219] ring-1 ring-[#E5C690]/40 shadow-xs"
+                  />
+                )}
+                <span className="relative z-10">{t.packTabs.customTab}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Sub-category Filter Strip (e.g., Glasses, Rings, Chains inside FEMMES) */}
         {showSubCategoryStrip && (
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -670,7 +738,26 @@ export function StoreView({
       </div>
 
       {/* Main Content Area */}
-      <div className="pt-5 md:pt-6">
+      <div
+        id={isPacksDivision && !isCustomPackTab ? 'packs-panel-ready' : undefined}
+        role={isPacksDivision && !isCustomPackTab ? 'tabpanel' : undefined}
+        aria-labelledby={isPacksDivision && !isCustomPackTab ? 'packs-tab-ready' : undefined}
+        className="pt-5 md:pt-6"
+      >
+        {isCustomPackTab && onAddCustomPack ? (
+          <CustomPackTab
+            allItems={allItems}
+            loading={loading}
+            error={error}
+            lang={lang}
+            searchQuery={searchQuery}
+            priceSort={priceSort}
+            onRetry={loadCatalog}
+            onClearSearch={() => setSearchQuery('')}
+            onAddPack={onAddCustomPack}
+          />
+        ) : (
+        <>
 
         {isCrimson && !loading && !error && !searchQuery.trim() && (
           <motion.div
@@ -922,6 +1009,8 @@ export function StoreView({
               ))}
             </AnimatePresence>
           </motion.div>
+        )}
+        </>
         )}
       </div>
     </section>

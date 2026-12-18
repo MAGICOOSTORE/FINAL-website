@@ -154,5 +154,19 @@ test('all language bundles expose complete UI strings and validation errors', ()
     assert.ok(t.bag.validationErrors.phone.length > 0);
     assert.ok(t.bag.validationErrors.address.length > 0);
     assert.ok(t.bag.validationErrors.city.length > 0);
+    assert.ok(t.packTabs.readyTab.length > 0);
+    assert.ok(t.packTabs.customTab.length > 0);
+    assert.ok(t.packTabs.customHeading.length > 0);
+    assert.ok(t.packTabs.progressLabel(1, 3).includes('1/3'));
+    assert.ok(t.packTabs.progressComplete.length > 0);
+    assert.ok(t.packTabs.addPackCta.length > 0);
+    assert.ok(t.notices.packAddedToBag.length > 0);
   }
+  const fr = getTranslations('fr');
+  assert.equal(fr.packTabs.readyTab, 'Packs Prêts');
+  assert.equal(fr.packTabs.customTab, 'Composer mon Pack (3 = 250 DHS)');
+  assert.equal(fr.packTabs.customHeading, 'Composer mon Pack (3 pièces = 250 DHS)');
+  assert.equal(fr.packTabs.progressLabel(1, 3), '1/3 produits choisis');
+  assert.equal(fr.packTabs.progressComplete, '3/3 : Pack complet à 250 DHS !');
+  assert.equal(fr.packTabs.addPackCta, 'Ajouter le Pack au Panier (250 DHS)');
 });

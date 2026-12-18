@@ -22,9 +22,13 @@ import {
   computeCartSummary,
   createLocalOrderRecord,
   formatCurrency,
+  formatCustomPackTitle,
+  formatOrderLineForWhatsApp,
+  isCustomPackEntry,
   validateOrderInput,
   WHATSAPP_ORDER_DISPLAY,
 } from '../utils/storeLogic';
+import { PRODUCT_IMAGE_PLACEHOLDER } from '../utils/catalogApi';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ProductVisual } from './ProductVisual';
 
@@ -81,7 +85,19 @@ export function BagDrawer({
   const validationState = validateOrderInput(customer);
   const localizedNamesMap: Record<string, string> = {};
   for (const entry of entries) {
-    localizedNamesMap[entry.item.id] = localizeItem(entry.item, lang).name;
+    if (isCustomPackEntry(entry) && entry.item.packItems?.length) {
+      const memberNames = entry.item.packItems.map((member) => {
+        const localizedMember = t.items[member.id]?.name ?? member.name;
+        localizedNamesMap[member.id] = localizedMember;
+        return localizedMember;
+      });
+      localizedNamesMap[entry.item.id] = formatCustomPackTitle(
+        memberNames,
+        t.packTabs.customPackPrefix
+      );
+    } else {
+      localizedNamesMap[entry.item.id] = localizeItem(entry.item, lang).name;
+    }
   }
   const pendingOrder = createLocalOrderRecord(customer, entries, draftOrderNumber);
   const pendingWhatsAppUrl = buildWhatsAppOrderUrl(
@@ -90,11 +106,19 @@ export function BagDrawer({
   const directOrderDraftMessage = [
     'MAGICOO STORE — Order',
     '',
-    ...entries.map(
-      ({ item, quantity }) =>
-        `• ${localizeItem(item, lang).name} (${item.sku}) × ${quantity} — ${formatCurrency(
-          item.price * quantity
-        )}`
+    ...entries.flatMap(({ item, quantity }) =>
+      formatOrderLineForWhatsApp(
+        {
+          id: item.id,
+          sku: item.sku,
+          name: item.name,
+          unitPrice: item.price,
+          quantity,
+          isCustomPack: item.isCustomPack,
+          packItems: item.packItems,
+        },
+        localizedNamesMap
+      )
     ),
     '',
     `Total: ${formatCurrency(summary.total)}`,
@@ -320,24 +344,44 @@ export function BagDrawer({
 
           <div className={`border-t pt-3 space-y-2.5 ${borderClass}`}>
             {confirmedOrder.items.map((line) => {
-              const localizedName = t.items[line.id]?.name ?? line.name;
+              const isPackLine = Boolean(line.isCustomPack && line.packItems?.length);
+              const localizedName =
+                isPackLine && line.packItems
+                  ? formatCustomPackTitle(
+                      line.packItems.map(
+                        (member) => t.items[member.id]?.name ?? member.name
+                      ),
+                      t.packTabs.customPackPrefix
+                    )
+                  : t.items[line.id]?.name ?? line.name;
               return (
                 <div
                   key={line.id}
-                  className="flex items-center justify-between gap-3 text-xs"
+                  className="flex items-start justify-between gap-3 text-xs"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <p className={`font-medium ${primaryText}`}>
                       {localizedName} × {line.quantity}
                     </p>
                     <p className={secondaryText}>
-                      {getDivisionLabel(line.division, lang)} ·{' '}
-                      <span dir="ltr">{line.sku}</span>
+                      {isPackLine
+                        ? t.packTabs.packBadgeLabel
+                        : getDivisionLabel(line.division, lang)}{' '}
+                      · <span dir="ltr">{line.sku}</span>
                     </p>
+                    {isPackLine && line.packItems && (
+                      <ul className={`mt-1 space-y-0.5 text-[11px] ${bodyText}`}>
+                        {line.packItems.map((member) => (
+                          <li key={member.id}>
+                            — {t.items[member.id]?.name ?? member.name}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                   <span
                     dir="ltr"
-                    className={`font-mono tabular-nums font-medium ${primaryText}`}
+                    className={`font-mono tabular-nums font-medium shrink-0 ${primaryText}`}
                   >
                     {formatCurrency(line.unitPrice * line.quantity)}
                   </span>
@@ -507,10 +551,25 @@ export function BagDrawer({
                     : 'divide-[#2F2219]/12'
                 }`}
               >
-                {entries.map(({ item, quantity }) => {
+                {entries.map((entry) => {
+                  const { item, quantity } = entry;
                   const localized = localizeItem(item, lang);
+                  const isPack = Boolean(
+                    isCustomPackEntry(entry) &&
+                      item.packItems &&
+                      item.packItems.length > 0
+                  );
+                  const displayTitle = localizedNamesMap[item.id] ?? localized.name;
+                  const hasOriginalSavings =
+                    typeof item.originalPrice === 'number' &&
+                    item.originalPrice > item.price;
+
                   return (
-                    <li key={item.id} className="py-4 flex gap-4">
+                    <li
+                      key={item.id}
+                      data-testid={isPack ? 'cart-pack-line' : `cart-item-${item.id}`}
+                      className="py-4 flex gap-4"
+                    >
                       <div
                         className={`w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden shrink-0 ${
                           isWomen
@@ -524,22 +583,59 @@ export function BagDrawer({
                             : 'bg-[#ECE3D5]'
                         }`}
                       >
-                        <ProductVisual
-                          item={localized}
-                          fallbackLabel={t.card.specimenFallback}
-                        />
+                        {isPack && item.packItems ? (
+                          <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-0.5 bg-[#2F2219]/15">
+                            {item.packItems.slice(0, 3).map((member, idx) => (
+                              <div
+                                key={member.id}
+                                className={`overflow-hidden bg-[#ECE3D5] ${
+                                  idx === 0 ? 'row-span-2' : ''
+                                }`}
+                              >
+                                <img
+                                  src={
+                                    member.imageUrl?.trim() ||
+                                    PRODUCT_IMAGE_PLACEHOLDER
+                                  }
+                                  alt={t.items[member.id]?.name ?? member.name}
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => {
+                                    const img = e.currentTarget;
+                                    if (!img.dataset.triedFallback) {
+                                      img.dataset.triedFallback = 'true';
+                                      img.src = PRODUCT_IMAGE_PLACEHOLDER;
+                                    }
+                                  }}
+                                  className="w-full h-full object-cover object-center"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <ProductVisual
+                            item={localized}
+                            fallbackLabel={t.card.specimenFallback}
+                          />
+                        )}
                       </div>
 
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <p className={`text-sm md:text-base font-semibold truncate ${primaryText}`}>
-                            {localized.name}
+                          <p
+                            className={`text-sm md:text-base font-semibold ${
+                              isPack ? 'leading-snug line-clamp-2' : 'truncate'
+                            } ${primaryText}`}
+                          >
+                            {displayTitle}
                           </p>
                           <button
                             type="button"
                             onClick={() => onRemoveItem(item.id)}
-                            aria-label={t.bag.removeAria(localized.name)}
-                            className={`min-h-[36px] min-w-[36px] -mt-1 -me-1 flex items-center justify-center transition-colors cursor-pointer ${
+                            aria-label={t.bag.removeAria(displayTitle)}
+                            data-testid={
+                              isPack ? 'remove-pack-btn' : `remove-item-${item.id}`
+                            }
+                            className={`min-h-[36px] min-w-[36px] -mt-1 -me-1 shrink-0 flex items-center justify-center transition-colors cursor-pointer ${
                               isWomen
                                 ? 'text-[#6E5A58] hover:text-[#4A1C21]'
                                 : isMen
@@ -556,8 +652,22 @@ export function BagDrawer({
                         </div>
 
                         <p className={`text-xs ${secondaryText}`}>
-                          {getDivisionLabel(item.division, lang)}
+                          {isPack
+                            ? t.packTabs.packBadgeLabel
+                            : getDivisionLabel(item.division, lang)}
                         </p>
+
+                        {isPack && item.packItems && (
+                          <ul
+                            className={`mt-1.5 space-y-0.5 text-[11px] leading-snug ${bodyText}`}
+                          >
+                            {item.packItems.map((member) => (
+                              <li key={member.id} className="truncate">
+                                • {t.items[member.id]?.name ?? member.name}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
 
                         <div className="mt-3 flex items-center justify-between gap-2">
                           <div
@@ -566,8 +676,8 @@ export function BagDrawer({
                             <button
                               type="button"
                               onClick={() => onUpdateQuantity(item.id, -1)}
-                              aria-label={t.bag.decreaseQtyAria(localized.name)}
-                              className={`min-h-[36px] min-w-[36px] flex items-center justify-center ${
+                              aria-label={t.bag.decreaseQtyAria(displayTitle)}
+                              className={`min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer ${
                                 isWomen
                                   ? 'text-[#4A1C21] hover:bg-[#EFEAD8]'
                                   : isMen
@@ -591,8 +701,8 @@ export function BagDrawer({
                               type="button"
                               disabled={quantity >= item.stock}
                               onClick={() => onUpdateQuantity(item.id, 1)}
-                              aria-label={t.bag.increaseQtyAria(localized.name)}
-                              className={`min-h-[36px] min-w-[36px] flex items-center justify-center disabled:opacity-35 ${
+                              aria-label={t.bag.increaseQtyAria(displayTitle)}
+                              className={`min-h-[36px] min-w-[36px] flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed ${
                                 isWomen
                                   ? 'text-[#4A1C21] hover:bg-[#EFEAD8]'
                                   : isMen
@@ -608,12 +718,20 @@ export function BagDrawer({
                             </button>
                           </div>
 
-                          <span
-                            dir="ltr"
-                            className={`text-sm font-semibold tabular-nums ${primaryText}`}
-                          >
-                            {formatCurrency(item.price * quantity)}
-                          </span>
+                          <div className="flex items-baseline gap-2" dir="ltr">
+                            {hasOriginalSavings && item.originalPrice && (
+                              <span
+                                className={`text-[11px] font-mono line-through tabular-nums opacity-65 ${secondaryText}`}
+                              >
+                                {formatCurrency(item.originalPrice * quantity)}
+                              </span>
+                            )}
+                            <span
+                              className={`text-sm font-semibold tabular-nums ${primaryText}`}
+                            >
+                              {formatCurrency(item.price * quantity)}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </li>
