@@ -6,9 +6,11 @@ import type {
 } from '../types/store';
 import {
   CUSTOM_PACK_PRICE,
+  CUSTOM_PACK_SIZE,
   getPromotionalItems,
   isPromoDateActive,
   itemBelongsToDivision,
+  normalizeCustomPackQty,
   parseCategoryTokens,
 } from './storeLogic';
 
@@ -670,6 +672,11 @@ export async function fetchCatalogFromApi(
   }
 }
 
+export interface PackSettings {
+  packPrice: number;
+  packQty: number;
+}
+
 export function parsePackPriceResponse(
   payload: unknown,
   fallback: number = CUSTOM_PACK_PRICE
@@ -710,13 +717,54 @@ export function parsePackPriceResponse(
   return fallback;
 }
 
-export async function fetchPackPriceFromApi(
+function parsePackQtyValue(
+  raw: unknown,
+  fallback: number = CUSTOM_PACK_SIZE
+): number {
+  if (typeof raw === 'number') {
+    return normalizeCustomPackQty(raw, fallback);
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) {
+      return fallback;
+    }
+    return normalizeCustomPackQty(Number(trimmed), fallback);
+  }
+  return fallback;
+}
+
+export function parsePackSettingsResponse(
+  payload: unknown,
+  fallback: PackSettings = {
+    packPrice: CUSTOM_PACK_PRICE,
+    packQty: CUSTOM_PACK_SIZE,
+  }
+): PackSettings {
+  const defaultPrice = fallback.packPrice;
+  const defaultQty = normalizeCustomPackQty(fallback.packQty, CUSTOM_PACK_SIZE);
+
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { packPrice: defaultPrice, packQty: defaultQty };
+  }
+
+  const record = payload as Record<string, unknown>;
+  return {
+    packPrice: parsePackPriceResponse(record, defaultPrice),
+    packQty: parsePackQtyValue(record.pack_qty, defaultQty),
+  };
+}
+
+export async function fetchPackSettingsFromApi(
   signal?: AbortSignal,
-  fallback: number = CUSTOM_PACK_PRICE
-): Promise<number> {
+  fallback: PackSettings = {
+    packPrice: CUSTOM_PACK_PRICE,
+    packQty: CUSTOM_PACK_SIZE,
+  }
+): Promise<PackSettings> {
   try {
     const url = new URL(GOOGLE_SHEETS_API_URL);
-    url.searchParams.set('action', 'get_pack_price');
+    url.searchParams.set('action', 'get_pack_settings');
 
     const response = await fetch(url.toString(), {
       method: 'GET',
@@ -730,7 +778,7 @@ export async function fetchPackPriceFromApi(
     }
 
     const payload: unknown = await response.json();
-    return parsePackPriceResponse(payload, fallback);
+    return parsePackSettingsResponse(payload, fallback);
   } catch {
     return fallback;
   }

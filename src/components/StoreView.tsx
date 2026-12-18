@@ -11,6 +11,7 @@ import {
 import {
   categoryMatchesFilter,
   CUSTOM_PACK_PRICE,
+  CUSTOM_PACK_SIZE,
   formatSubCategoryLabel,
   getCategoriesForItems,
   getPromotionalItems,
@@ -48,6 +49,7 @@ interface StoreViewProps {
   packsTab?: 'ready' | 'custom';
   onPacksTabChange?: (tab: 'ready' | 'custom') => void;
   customPackPrice?: number;
+  customPackQty?: number;
   onAddCustomPack?: (selectedItems: AccessoryItem[]) => void;
 }
 
@@ -74,6 +76,7 @@ export function StoreView({
   packsTab = 'ready',
   onPacksTabChange,
   customPackPrice = CUSTOM_PACK_PRICE,
+  customPackQty = CUSTOM_PACK_SIZE,
   onAddCustomPack,
 }: StoreViewProps) {
   const items = useMemo(
@@ -659,7 +662,7 @@ export function StoreView({
                   />
                 )}
                 <span className="relative z-10">
-                  {t.packTabs.customTab(customPackPrice)}
+                  {t.packTabs.customTab(customPackPrice, customPackQty)}
                 </span>
               </button>
             </div>
@@ -760,6 +763,7 @@ export function StoreView({
             onRetry={loadCatalog}
             onClearSearch={() => setSearchQuery('')}
             customPackPrice={customPackPrice}
+            customPackQty={customPackQty}
             onAddPack={onAddCustomPack}
           />
         ) : (

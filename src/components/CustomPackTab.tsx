@@ -14,6 +14,7 @@ import {
   formatCurrency,
   getIndividualStoreItems,
   itemBelongsToDivision,
+  normalizeCustomPackQty,
   sortStoreItems,
   togglePackSelection,
 } from '../utils/storeLogic';
@@ -31,6 +32,7 @@ interface CustomPackTabProps {
   onRetry: () => void;
   onClearSearch: () => void;
   customPackPrice?: number;
+  customPackQty?: number;
   onAddPack: (selectedItems: AccessoryItem[]) => void;
 }
 
@@ -44,8 +46,16 @@ export function CustomPackTab({
   onRetry,
   onClearSearch,
   customPackPrice = CUSTOM_PACK_PRICE,
+  customPackQty = CUSTOM_PACK_SIZE,
   onAddPack,
 }: CustomPackTabProps) {
+  const requiredQty = normalizeCustomPackQty(customPackQty);
+  const slotIndices = useMemo(
+    () => Array.from({ length: requiredQty }, (_, index) => index),
+    [requiredQty]
+  );
+  const slotSizeClass =
+    requiredQty >= 5 ? 'w-7 h-7 md:w-9 md:h-9' : 'w-9 h-9 md:w-11 md:h-11';
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [divisionFilter, setDivisionFilter] = useState<DivisionFilter>('all');
   const t = getTranslations(lang);
@@ -111,8 +121,8 @@ export function CustomPackTab({
       selectedIds
         .map((id) => itemById.get(id))
         .filter((item): item is AccessoryItem => Boolean(item))
-        .slice(0, CUSTOM_PACK_SIZE),
-    [selectedIds, itemById]
+        .slice(0, requiredQty),
+    [selectedIds, itemById, requiredQty]
   );
 
   const activeSelectedIds = useMemo(
@@ -121,7 +131,7 @@ export function CustomPackTab({
   );
 
   const selectedCount = selectedItems.length;
-  const isComplete = selectedCount === CUSTOM_PACK_SIZE;
+  const isComplete = selectedCount === requiredQty;
   const individualTotal = selectedItems.reduce(
     (sum, item) => sum + (Number.isFinite(item.price) ? item.price : 0),
     0
@@ -132,13 +142,18 @@ export function CustomPackTab({
 
   const handleToggleItem = (item: AccessoryItem) => {
     setSelectedIds((prev) => {
-      const cleaned = prev.filter((id) => itemById.has(id));
-      return togglePackSelection(cleaned, item.id, CUSTOM_PACK_SIZE);
+      const cleaned = prev.filter((id) => itemById.has(id)).slice(0, requiredQty);
+      return togglePackSelection(cleaned, item.id, requiredQty);
     });
   };
 
   const handleRemoveById = (itemId: string) => {
-    setSelectedIds((prev) => prev.filter((id) => id !== itemId));
+    setSelectedIds((prev) =>
+      prev
+        .filter((id) => itemById.has(id))
+        .slice(0, requiredQty)
+        .filter((id) => id !== itemId)
+    );
   };
 
   const handleClear = () => {
@@ -159,8 +174,8 @@ export function CustomPackTab({
   };
 
   const progressText = isComplete
-    ? t.packTabs.progressComplete(customPackPrice)
-    : t.packTabs.progressLabel(selectedCount, CUSTOM_PACK_SIZE);
+    ? t.packTabs.progressComplete(customPackPrice, requiredQty)
+    : t.packTabs.progressLabel(selectedCount, requiredQty);
 
   const stickyProgressBar =
     typeof document !== 'undefined'
@@ -169,18 +184,18 @@ export function CustomPackTab({
             dir={dir}
             data-testid="pack-progress-bar"
             role="region"
-            aria-label={t.packTabs.customHeading(customPackPrice)}
+            aria-label={t.packTabs.customHeading(customPackPrice, requiredQty)}
             className="fixed bottom-0 inset-x-0 z-40 bg-[#FAF6EE]/97 backdrop-blur-md border-t border-[#2F2219]/18 shadow-[0_-8px_28px_rgba(36,27,21,0.12)] text-[#241B15]"
           >
-            {/* 3-segment slim progress indicator */}
+            {/* Dynamic-segment slim progress indicator */}
             <div
-              className="grid grid-cols-3 gap-0.5 h-1 bg-[#2F2219]/10"
+              className="flex gap-0.5 h-1 bg-[#2F2219]/10"
               aria-hidden="true"
             >
-              {[0, 1, 2].map((slotIndex) => (
+              {slotIndices.map((slotIndex) => (
                 <div
                   key={slotIndex}
-                  className={`h-full transition-colors duration-300 ${
+                  className={`flex-1 h-full transition-colors duration-300 ${
                     slotIndex < selectedCount
                       ? isComplete
                         ? 'bg-[#2F2219]'
@@ -195,15 +210,19 @@ export function CustomPackTab({
               {/* Preview slots + progress copy */}
               <div className="flex items-center justify-between md:justify-start gap-3 min-w-0">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {[0, 1, 2].map((slotIndex) => {
+                  <div
+                    className={`flex items-center gap-1.5 shrink-0 ${
+                      requiredQty >= 5 ? 'max-w-[54vw] sm:max-w-none overflow-x-auto' : ''
+                    }`}
+                  >
+                    {slotIndices.map((slotIndex) => {
                       const chosen = selectedItems[slotIndex];
                       if (!chosen) {
                         return (
                           <div
                             key={`empty-${slotIndex}`}
                             aria-label={t.packTabs.emptySlotAria(slotIndex + 1)}
-                            className="w-9 h-9 md:w-11 md:h-11 rounded-lg border border-dashed border-[#2F2219]/30 bg-[#F2E9DA]/80 flex items-center justify-center text-[11px] font-mono tabular-nums text-[#6A5748]"
+                            className={`${slotSizeClass} rounded-lg border border-dashed border-[#2F2219]/30 bg-[#F2E9DA]/80 flex items-center justify-center text-[11px] font-mono tabular-nums text-[#6A5748] shrink-0`}
                           >
                             {slotIndex + 1}
                           </div>
@@ -217,7 +236,7 @@ export function CustomPackTab({
                           onClick={() => handleRemoveById(chosen.id)}
                           aria-label={t.packTabs.removeSlotAria(localizedChosen.name)}
                           title={localizedChosen.name}
-                          className="group relative w-9 h-9 md:w-11 md:h-11 rounded-lg overflow-hidden border border-[#2F2219]/40 bg-[#ECE3D5] shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F2219]"
+                          className={`group relative ${slotSizeClass} rounded-lg overflow-hidden border border-[#2F2219]/40 bg-[#ECE3D5] shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F2219]`}
                         >
                           <ProductVisual
                             item={localizedChosen}
@@ -316,10 +335,10 @@ export function CustomPackTab({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
         <div className="space-y-1 max-w-2xl">
           <h2 className="text-lg sm:text-xl font-semibold text-[#241B15] tracking-tight">
-            {t.packTabs.customHeading(customPackPrice)}
+            {t.packTabs.customHeading(customPackPrice, requiredQty)}
           </h2>
           <p className="text-xs sm:text-sm text-[#59483B] leading-relaxed">
-            {t.packTabs.customSubtitle(customPackPrice)}
+            {t.packTabs.customSubtitle(customPackPrice, requiredQty)}
           </p>
         </div>
         {!loading && !error && (
@@ -327,7 +346,7 @@ export function CustomPackTab({
             <span>{t.packTabs.availableCount(individualItems.length)}</span>
             <span aria-hidden="true"> · </span>
             <span dir="ltr" className="font-mono font-semibold text-[#241B15]">
-              {selectedCount}/{CUSTOM_PACK_SIZE}
+              {selectedCount}/{requiredQty}
             </span>
           </p>
         )}

@@ -12,6 +12,7 @@ import {
   CUSTOM_PACK_PRICE,
   CUSTOM_PACK_SIZE,
   normalizeCustomPackPrice,
+  normalizeCustomPackQty,
   syncCartCustomPackPrices,
   filterStoreItems,
   formatCurrency,
@@ -474,6 +475,29 @@ test('dynamic custom pack pricing updates cart entries, totals, WhatsApp output,
     'MG-5001'
   );
   assert.ok(buildWhatsAppOrderMessage(order).includes('220 MAD'));
+
+  // Dynamic packQty validation and metadata
+  assert.equal(normalizeCustomPackQty(4), 4);
+  assert.equal(normalizeCustomPackQty(0), 3);
+  assert.equal(normalizeCustomPackQty(-1), 3);
+  assert.equal(normalizeCustomPackQty(2.5), 3);
+  assert.equal(normalizeCustomPackQty(undefined), 3);
+
+  assert.throws(() => createCustomPackCartEntry([p1, p2], { packQty: 4 }));
+  const p4: AccessoryItem = { ...sampleMenItems[0], id: 'dp-4', name: 'Item D', price: 80, stock: 5 };
+  const pack4 = createCustomPackCartEntry([p1, p2, p3, p4], { packPrice: 320, packQty: 4 });
+  assert.equal(pack4.item.sku, 'MG-PACK-4');
+  assert.equal(pack4.item.price, 320);
+  assert.equal(pack4.item.originalPrice, 450);
+  assert.equal(pack4.item.packItems?.length, 4);
+  assert.equal(pack4.item.dimensions, '4 articles inclus');
+
+  // syncCartCustomPackPrices only updates packs matching target packQty when specified
+  const mixedCart: CartEntry[] = [pack220, pack4, regularEntry];
+  const syncedQty4 = syncCartCustomPackPrices(mixedCart, 300, 4);
+  assert.equal(syncedQty4[0].item.price, 220); // 3-item pack untouched
+  assert.equal(syncedQty4[1].item.price, 300); // 4-item pack updated
+  assert.equal(syncedQty4[2], regularEntry);
 });
 
 

@@ -4,7 +4,7 @@ import {
   buildStoreOverview,
   extractDirectImageUrl,
   extractImageUrls,
-  fetchPackPriceFromApi,
+  fetchPackSettingsFromApi,
   GOOGLE_SHEETS_API_URL,
   inferDivisionFromCategory,
   inferDivisionsFromCategory,
@@ -14,6 +14,7 @@ import {
   parseApiPrice,
   parseCsvCatalog,
   parsePackPriceResponse,
+  parsePackSettingsResponse,
 } from './catalogApi';
 
 test('parseApiPrice parses numbers and numeric strings cleanly', () => {
@@ -435,7 +436,40 @@ test('parsePackPriceResponse validates data.pack_price and falls back to 250 on 
   assert.equal(parsePackPriceResponse([]), 250);
 });
 
-test('fetchPackPriceFromApi calls GET ?action=get_pack_price and falls back to 250 on failure', async () => {
+test('parsePackSettingsResponse validates pack_price and pack_qty independently with 250/3 fallbacks', () => {
+  assert.deepEqual(
+    parsePackSettingsResponse({ pack_price: 220, pack_qty: 4 }),
+    { packPrice: 220, packQty: 4 }
+  );
+  assert.deepEqual(
+    parsePackSettingsResponse({ pack_price: '299', pack_qty: ' 5 ' }),
+    { packPrice: 299, packQty: 5 }
+  );
+  assert.deepEqual(
+    parsePackSettingsResponse({ pack_price: 300, pack_qty: 0 }),
+    { packPrice: 300, packQty: 3 }
+  );
+  assert.deepEqual(
+    parsePackSettingsResponse({ pack_price: 300, pack_qty: -2 }),
+    { packPrice: 300, packQty: 3 }
+  );
+  assert.deepEqual(
+    parsePackSettingsResponse({ pack_price: 300, pack_qty: 2.5 }),
+    { packPrice: 300, packQty: 3 }
+  );
+  assert.deepEqual(
+    parsePackSettingsResponse({ pack_price: 300, pack_qty: 'abc' }),
+    { packPrice: 300, packQty: 3 }
+  );
+  assert.deepEqual(
+    parsePackSettingsResponse({ pack_price: 'bad', pack_qty: 2 }),
+    { packPrice: 250, packQty: 2 }
+  );
+  assert.deepEqual(parsePackSettingsResponse(null), { packPrice: 250, packQty: 3 });
+  assert.deepEqual(parsePackSettingsResponse([]), { packPrice: 250, packQty: 3 });
+});
+
+test('fetchPackSettingsFromApi calls GET ?action=get_pack_settings and falls back to 250/3 on failure', async () => {
   const originalFetch = globalThis.fetch;
   try {
     let seenUrl = '';
@@ -443,35 +477,35 @@ test('fetchPackPriceFromApi calls GET ?action=get_pack_price and falls back to 2
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       seenUrl = String(input);
       seenMethod = init?.method ?? 'GET';
-      return new Response(JSON.stringify({ pack_price: 220 }), {
+      return new Response(JSON.stringify({ pack_price: 320, pack_qty: 4 }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
     }) as typeof fetch;
 
-    const dynamicPrice = await fetchPackPriceFromApi();
-    assert.equal(dynamicPrice, 220);
+    const settings = await fetchPackSettingsFromApi();
+    assert.deepEqual(settings, { packPrice: 320, packQty: 4 });
     assert.equal(seenMethod, 'GET');
-    assert.equal(seenUrl, `${GOOGLE_SHEETS_API_URL}?action=get_pack_price`);
+    assert.equal(seenUrl, `${GOOGLE_SHEETS_API_URL}?action=get_pack_settings`);
 
-    // HTTP error -> fallback 250
+    // HTTP error -> fallback 250/3
     globalThis.fetch = (async () => new Response('Server error', { status: 500 })) as typeof fetch;
-    assert.equal(await fetchPackPriceFromApi(), 250);
+    assert.deepEqual(await fetchPackSettingsFromApi(), { packPrice: 250, packQty: 3 });
 
-    // Invalid JSON -> fallback 250
+    // Invalid JSON -> fallback 250/3
     globalThis.fetch = (async () => new Response('<html>oops</html>', { status: 200 })) as typeof fetch;
-    assert.equal(await fetchPackPriceFromApi(), 250);
+    assert.deepEqual(await fetchPackSettingsFromApi(), { packPrice: 250, packQty: 3 });
 
-    // Invalid pack_price value -> fallback 250
+    // Partial invalid payload -> independent fallback
     globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ pack_price: 'invalid' }), { status: 200 })) as typeof fetch;
-    assert.equal(await fetchPackPriceFromApi(), 250);
+      new Response(JSON.stringify({ pack_price: 'invalid', pack_qty: 2 }), { status: 200 })) as typeof fetch;
+    assert.deepEqual(await fetchPackSettingsFromApi(), { packPrice: 250, packQty: 2 });
 
-    // Network rejection -> fallback 250
+    // Network rejection -> fallback 250/3
     globalThis.fetch = (async () => {
       throw new Error('Network down');
     }) as typeof fetch;
-    assert.equal(await fetchPackPriceFromApi(), 250);
+    assert.deepEqual(await fetchPackSettingsFromApi(), { packPrice: 250, packQty: 3 });
   } finally {
     globalThis.fetch = originalFetch;
   }

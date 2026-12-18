@@ -218,14 +218,14 @@ export interface TranslationBundle {
   packTabs: {
     tablistAria: string;
     readyTab: string;
-    customTab: (price: number) => string;
-    customHeading: (price: number) => string;
-    customSubtitle: (price: number) => string;
+    customTab: (price: number, qty: number) => string;
+    customHeading: (price: number, qty: number) => string;
+    customSubtitle: (price: number, qty: number) => string;
     availableCount: (count: number) => string;
     filterAll: string;
     filterAria: string;
     progressLabel: (count: number, max: number) => string;
-    progressComplete: (price: number) => string;
+    progressComplete: (price: number, qty: number) => string;
     addPackCta: (price: number) => string;
     chooseLabel: string;
     selectedLabel: string;
@@ -235,7 +235,7 @@ export interface TranslationBundle {
     removeSlotAria: (name: string) => string;
     toggleItemAria: (name: string, selected: boolean) => string;
     customPackPrefix: string;
-    packBadgeLabel: string;
+    packBadgeLabel: (qty: number) => string;
     savingsLabel: (amount: number) => string;
     emptyTitle: string;
     emptySubtitle: string;
@@ -461,15 +461,17 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     packTabs: {
       tablistAria: 'Packs sections',
       readyTab: 'Ready Packs',
-      customTab: (price) => `Build a Pack (3 = ${price} DHS)`,
-      customHeading: (price) => `Build Your Pack (3 pieces = ${price} DHS)`,
-      customSubtitle: (price) =>
-        `Select any 3 individual products from the store in one click for a fixed price of ${price} DHS.`,
+      customTab: (price, qty) => `Build a Pack (${qty} = ${price} DHS)`,
+      customHeading: (price, qty) =>
+        `Build Your Pack (${qty} ${qty === 1 ? 'piece' : 'pieces'} = ${price} DHS)`,
+      customSubtitle: (price, qty) =>
+        `Select any ${qty} individual ${qty === 1 ? 'product' : 'products'} from the store in one click for a fixed price of ${price} DHS.`,
       availableCount: (count) => `${count} available ${count === 1 ? 'product' : 'products'}`,
       filterAll: 'All',
       filterAria: 'Filter products by section',
-      progressLabel: (count, max) => `${count}/${max} products selected`,
-      progressComplete: (price) => `3/3: Pack complete at ${price} DHS!`,
+      progressLabel: (count, max) =>
+        `${count}/${max} ${max === 1 ? 'product' : 'products'} selected`,
+      progressComplete: (price, qty) => `${qty}/${qty}: Pack complete at ${price} DHS!`,
       addPackCta: (price) => `Add Pack to Bag (${price} DHS)`,
       chooseLabel: 'Select',
       selectedLabel: 'Selected',
@@ -480,7 +482,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       toggleItemAria: (name, selected) =>
         selected ? `Remove ${name} from your pack` : `Add ${name} to your pack`,
       customPackPrefix: 'Custom Pack',
-      packBadgeLabel: 'Pack · 3 products',
+      packBadgeLabel: (qty) => `Pack · ${qty} ${qty === 1 ? 'product' : 'products'}`,
       savingsLabel: (amount) => `Save ${Math.round(amount)} DHS`,
       emptyTitle: 'No individual products available yet',
       emptySubtitle:
@@ -724,16 +726,19 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     packTabs: {
       tablistAria: 'Sections des packs',
       readyTab: 'Packs Prêts',
-      customTab: (price) => `Composer mon Pack (3 = ${price} DHS)`,
-      customHeading: (price) => `Composer mon Pack (3 pièces = ${price} DHS)`,
-      customSubtitle: (price) =>
-        `Sélectionnez jusqu’à 3 produits individuels parmi tout le store en un clic pour un prix fixe de ${price} DHS.`,
+      customTab: (price, qty) => `Composer mon Pack (${qty} = ${price} DHS)`,
+      customHeading: (price, qty) =>
+        `Composer mon Pack (${qty} ${qty === 1 ? 'pièce' : 'pièces'} = ${price} DHS)`,
+      customSubtitle: (price, qty) =>
+        `Sélectionnez jusqu’à ${qty} ${qty === 1 ? 'produit individuel' : 'produits individuels'} parmi tout le store en un clic pour un prix fixe de ${price} DHS.`,
       availableCount: (count) =>
         `${count} ${count <= 1 ? 'produit disponible' : 'produits disponibles'}`,
       filterAll: 'Tout',
       filterAria: 'Filtrer les produits par rayon',
-      progressLabel: (count, max) => `${count}/${max} produits choisis`,
-      progressComplete: (price) => `3/3 : Pack complet à ${price} DHS !`,
+      progressLabel: (count, max) =>
+        `${count}/${max} ${max <= 1 ? 'produit choisi' : 'produits choisis'}`,
+      progressComplete: (price, qty) =>
+        `${qty}/${qty} : Pack complet à ${price} DHS !`,
       addPackCta: (price) => `Ajouter le Pack au Panier (${price} DHS)`,
       chooseLabel: 'Choisir',
       selectedLabel: 'Sélectionné',
@@ -744,7 +749,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       toggleItemAria: (name, selected) =>
         selected ? `Retirer ${name} de votre pack` : `Ajouter ${name} à votre pack`,
       customPackPrefix: 'Pack Personnalisé',
-      packBadgeLabel: 'Pack · 3 produits',
+      packBadgeLabel: (qty) => `Pack · ${qty} ${qty <= 1 ? 'produit' : 'produits'}`,
       savingsLabel: (amount) => `Économie : ${Math.round(amount)} DHS`,
       emptyTitle: 'Aucun produit individuel disponible',
       emptySubtitle:
@@ -1331,15 +1336,17 @@ const BUNDLES: Record<Language, TranslationBundle> = {
     packTabs: {
       tablistAria: 'أقسام الباقات',
       readyTab: 'باقات جاهزة',
-      customTab: (price) => `كوّن باقتك (3 = ${price} درهم)`,
-      customHeading: (price) => `كوّن باقتك (3 قطع = ${price} درهم)`,
-      customSubtitle: (price) =>
-        `اختر 3 منتجات فردية من المتجر بنقرة واحدة بسعر ثابت قدره ${price} درهم.`,
+      customTab: (price, qty) => `كوّن باقتك (${qty} = ${price} درهم)`,
+      customHeading: (price, qty) =>
+        `كوّن باقتك (${qty} ${qty === 1 ? 'قطعة' : 'قطع'} = ${price} درهم)`,
+      customSubtitle: (price, qty) =>
+        `اختر ${qty} ${qty === 1 ? 'منتج فردي' : 'منتجات فردية'} من المتجر بنقرة واحدة بسعر ثابت قدره ${price} درهم.`,
       availableCount: (count) => `${count} منتجات متوفرة`,
       filterAll: 'الكل',
       filterAria: 'تصفية المنتجات حسب القسم',
       progressLabel: (count, max) => `${count}/${max} منتجات مختارة`,
-      progressComplete: (price) => `3/3 : الباقة مكتملة بسعر ${price} درهم!`,
+      progressComplete: (price, qty) =>
+        `${qty}/${qty} : الباقة مكتملة بسعر ${price} درهم!`,
       addPackCta: (price) => `إضافة الباقة إلى السلة (${price} درهم)`,
       chooseLabel: 'اختيار',
       selectedLabel: 'تم الاختيار',
@@ -1350,7 +1357,7 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       toggleItemAria: (name, selected) =>
         selected ? `إزالة ${name} من باقتك` : `إضافة ${name} إلى باقتك`,
       customPackPrefix: 'باقة مخصصة',
-      packBadgeLabel: 'باقة · 3 منتجات',
+      packBadgeLabel: (qty) => `باقة · ${qty} ${qty === 1 ? 'منتج' : 'منتجات'}`,
       savingsLabel: (amount) => `وفّر ${Math.round(amount)} درهم`,
       emptyTitle: 'لا توجد منتجات فردية متوفرة حالياً',
       emptySubtitle: 'ستظهر هنا تلقائياً المنتجات الفردية المتاحة في المتجر.',

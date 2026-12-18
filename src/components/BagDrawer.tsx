@@ -21,6 +21,7 @@ import {
   buildWhatsAppOrderUrl,
   computeCartSummary,
   createLocalOrderRecord,
+  CUSTOM_PACK_SIZE,
   formatCurrency,
   formatCustomPackTitle,
   formatOrderLineForWhatsApp,
@@ -365,7 +366,9 @@ export function BagDrawer({
                     </p>
                     <p className={secondaryText}>
                       {isPackLine
-                        ? t.packTabs.packBadgeLabel
+                        ? t.packTabs.packBadgeLabel(
+                            line.packItems?.length ?? CUSTOM_PACK_SIZE
+                          )
                         : getDivisionLabel(line.division, lang)}{' '}
                       · <span dir="ltr">{line.sku}</span>
                     </p>
@@ -583,35 +586,57 @@ export function BagDrawer({
                             : 'bg-[#ECE3D5]'
                         }`}
                       >
-                        {isPack && item.packItems ? (
-                          <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-0.5 bg-[#2F2219]/15">
-                            {item.packItems.slice(0, 3).map((member, idx) => (
-                              <div
-                                key={member.id}
-                                className={`overflow-hidden bg-[#ECE3D5] ${
-                                  idx === 0 ? 'row-span-2' : ''
-                                }`}
-                              >
-                                <img
-                                  src={
-                                    member.imageUrl?.trim() ||
-                                    PRODUCT_IMAGE_PLACEHOLDER
-                                  }
-                                  alt={t.items[member.id]?.name ?? member.name}
-                                  referrerPolicy="no-referrer"
-                                  onError={(e) => {
-                                    const img = e.currentTarget;
-                                    if (!img.dataset.triedFallback) {
-                                      img.dataset.triedFallback = 'true';
-                                      img.src = PRODUCT_IMAGE_PLACEHOLDER;
+                        {isPack && item.packItems ? (() => {
+                          const totalMembers = item.packItems.length;
+                          const maxTiles = totalMembers >= 4 ? 4 : Math.max(1, totalMembers);
+                          const visibleMembers = item.packItems.slice(0, maxTiles);
+                          const extraCount = totalMembers - visibleMembers.length;
+                          const gridClass =
+                            totalMembers <= 1
+                              ? 'grid-cols-1 grid-rows-1'
+                              : totalMembers === 2
+                              ? 'grid-cols-2 grid-rows-1'
+                              : 'grid-cols-2 grid-rows-2';
+                          return (
+                            <div
+                              className={`w-full h-full grid ${gridClass} gap-0.5 bg-[#2F2219]/15`}
+                            >
+                              {visibleMembers.map((member, idx) => (
+                                <div
+                                  key={member.id}
+                                  className={`relative overflow-hidden bg-[#ECE3D5] ${
+                                    totalMembers === 3 && idx === 0 ? 'row-span-2' : ''
+                                  }`}
+                                >
+                                  <img
+                                    src={
+                                      member.imageUrl?.trim() ||
+                                      PRODUCT_IMAGE_PLACEHOLDER
                                     }
-                                  }}
-                                  className="w-full h-full object-cover object-center"
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
+                                    alt={t.items[member.id]?.name ?? member.name}
+                                    referrerPolicy="no-referrer"
+                                    onError={(e) => {
+                                      const img = e.currentTarget;
+                                      if (!img.dataset.triedFallback) {
+                                        img.dataset.triedFallback = 'true';
+                                        img.src = PRODUCT_IMAGE_PLACEHOLDER;
+                                      }
+                                    }}
+                                    className="w-full h-full object-cover object-center"
+                                  />
+                                  {extraCount > 0 && idx === visibleMembers.length - 1 && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="absolute inset-0 bg-[#2F2219]/65 text-[#F5EFE6] text-xs font-mono font-semibold tabular-nums flex items-center justify-center"
+                                    >
+                                      +{extraCount}
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })() : (
                           <ProductVisual
                             item={localized}
                             fallbackLabel={t.card.specimenFallback}
@@ -653,7 +678,9 @@ export function BagDrawer({
 
                         <p className={`text-xs ${secondaryText}`}>
                           {isPack
-                            ? t.packTabs.packBadgeLabel
+                            ? t.packTabs.packBadgeLabel(
+                                item.packItems?.length ?? CUSTOM_PACK_SIZE
+                              )
                             : getDivisionLabel(item.division, lang)}
                         </p>
 

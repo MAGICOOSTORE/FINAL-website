@@ -306,15 +306,25 @@ export function getIndividualStoreItems(items: AccessoryItem[]): AccessoryItem[]
   });
 }
 
+export function normalizeCustomPackQty(
+  qty: number | undefined,
+  fallback: number = CUSTOM_PACK_SIZE
+): number {
+  return typeof qty === 'number' && Number.isInteger(qty) && qty >= 1 && qty <= 50
+    ? qty
+    : fallback;
+}
+
 export function togglePackSelection(
   selectedIds: string[],
   itemId: string,
   maxSize: number = CUSTOM_PACK_SIZE
 ): string[] {
+  const limit = normalizeCustomPackQty(maxSize);
   if (selectedIds.includes(itemId)) {
     return selectedIds.filter((id) => id !== itemId);
   }
-  if (selectedIds.length >= maxSize) {
+  if (selectedIds.length >= limit) {
     return [...selectedIds];
   }
   return [...selectedIds, itemId];
@@ -347,11 +357,13 @@ export function createCustomPackCartEntry(
     id?: string;
     titlePrefix?: string;
     packPrice?: number;
+    packQty?: number;
   }
 ): CartEntry {
-  if (selectedItems.length !== CUSTOM_PACK_SIZE) {
+  const requiredQty = normalizeCustomPackQty(options?.packQty);
+  if (selectedItems.length !== requiredQty) {
     throw new Error(
-      `A custom pack requires exactly ${CUSTOM_PACK_SIZE} products (received ${selectedItems.length}).`
+      `A custom pack requires exactly ${requiredQty} ${requiredQty === 1 ? 'product' : 'products'} (received ${selectedItems.length}).`
     );
   }
 
@@ -387,7 +399,7 @@ export function createCustomPackCartEntry(
 
   const packItem: AccessoryItem = {
     id,
-    sku: 'MG-PACK-3',
+    sku: `MG-PACK-${requiredQty}`,
     division: 'packs',
     divisions: ['packs'],
     databaseSource: 'packs_single',
@@ -396,11 +408,11 @@ export function createCustomPackCartEntry(
     price: resolvedPrice,
     originalPrice:
       individualTotal > resolvedPrice ? individualTotal : undefined,
-    material: 'Pack Personnalisé (3 pièces)',
+    material: `Pack Personnalisé (${requiredQty} ${requiredQty === 1 ? 'pièce' : 'pièces'})`,
     finish: 'Sélection Client',
     stock: Math.max(1, minStock),
-    editionLabel: 'Pack 3 Produits',
-    dimensions: '3 articles inclus',
+    editionLabel: `Pack ${requiredQty} ${requiredQty === 1 ? 'Produit' : 'Produits'}`,
+    dimensions: `${requiredQty} ${requiredQty === 1 ? 'article inclus' : 'articles inclus'}`,
     description: memberNames.join(', '),
     imageUrl: galleryImages[0],
     galleryImages: galleryImages.length > 0 ? galleryImages : undefined,
@@ -417,13 +429,23 @@ export function createCustomPackCartEntry(
 
 export function syncCartCustomPackPrices(
   entries: CartEntry[],
-  packPrice: number
+  packPrice: number,
+  packQty?: number
 ): CartEntry[] {
   const resolvedPrice = normalizeCustomPackPrice(packPrice);
+  const targetQty =
+    packQty !== undefined ? normalizeCustomPackQty(packQty) : undefined;
   let changed = false;
 
   const updated = entries.map((entry) => {
     if (!isCustomPackEntry(entry)) return entry;
+    if (
+      targetQty !== undefined &&
+      Array.isArray(entry.item.packItems) &&
+      entry.item.packItems.length !== targetQty
+    ) {
+      return entry;
+    }
     const individualTotal = Array.isArray(entry.item.packItems)
       ? entry.item.packItems.reduce(
           (sum, member) => sum + (Number.isFinite(member.price) ? member.price : 0),

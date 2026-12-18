@@ -17,8 +17,9 @@ import type {
 import {
   buildStoreOverview,
   fetchCatalogFromApi,
-  fetchPackPriceFromApi,
+  fetchPackSettingsFromApi,
   inferDivisionFromCategory,
+  type PackSettings,
 } from './utils/catalogApi';
 import {
   getDirection,
@@ -98,17 +99,23 @@ export default function App() {
     };
   }, [loadCatalog]);
 
-  const [customPackPrice, setCustomPackPrice] = useState<number>(CUSTOM_PACK_PRICE);
+  const [packSettings, setPackSettings] = useState<PackSettings>({
+    packPrice: CUSTOM_PACK_PRICE,
+    packQty: CUSTOM_PACK_SIZE,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchPackPriceFromApi(controller.signal, CUSTOM_PACK_PRICE).then(
-      (price) => {
-        if (controller.signal.aborted) return;
-        setCustomPackPrice(price);
-        setCart((prev) => syncCartCustomPackPrices(prev, price));
-      }
-    );
+    void fetchPackSettingsFromApi(controller.signal, {
+      packPrice: CUSTOM_PACK_PRICE,
+      packQty: CUSTOM_PACK_SIZE,
+    }).then((settings) => {
+      if (controller.signal.aborted) return;
+      setPackSettings(settings);
+      setCart((prev) =>
+        syncCartCustomPackPrices(prev, settings.packPrice, settings.packQty)
+      );
+    });
     return () => {
       controller.abort();
     };
@@ -324,10 +331,11 @@ export default function App() {
   };
 
   const handleAddCustomPack = (selectedItems: AccessoryItem[]) => {
-    if (selectedItems.length !== CUSTOM_PACK_SIZE) return;
+    if (selectedItems.length !== packSettings.packQty) return;
     const packEntry = createCustomPackCartEntry(selectedItems, {
       titlePrefix: t.packTabs.customPackPrefix,
-      packPrice: customPackPrice,
+      packPrice: packSettings.packPrice,
+      packQty: packSettings.packQty,
     });
 
     const existing = cart.find((entry) => entry.item.id === packEntry.item.id);
@@ -648,7 +656,8 @@ export default function App() {
                 priceSort={priceSort}
                 packsTab={packsTab}
                 onPacksTabChange={setPacksTab}
-                customPackPrice={customPackPrice}
+                customPackPrice={packSettings.packPrice}
+                customPackQty={packSettings.packQty}
                 onAddCustomPack={handleAddCustomPack}
               />
             </motion.div>
