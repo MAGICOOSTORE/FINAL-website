@@ -101,6 +101,16 @@ export interface ValidationResult {
   errors: Partial<Record<keyof CheckoutCustomer, string>>;
 }
 
+export type OrderAddonId = 'cleaning_pack';
+
+export interface OrderAddon {
+  id: OrderAddonId;
+  sku: string;
+  label: string;
+  price: number;
+  includedItems?: string[];
+}
+
 export interface OrderRecord {
   orderNumber: string;
   createdAt: string;
@@ -116,6 +126,8 @@ export interface OrderRecord {
     isCustomPack?: boolean;
     packItems?: CustomPackMember[];
   }>;
+  addons?: OrderAddon[];
+  addonsTotal?: number;
   subtotal: number;
   shippingFee: number;
   total: number;

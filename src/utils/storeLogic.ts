@@ -3,6 +3,8 @@ import type {
   CartEntry,
   CheckoutCustomer,
   CustomPackMember,
+  OrderAddon,
+  OrderAddonId,
   OrderRecord,
   PriceSortOrder,
   StoreCollection,
@@ -14,6 +16,20 @@ export const FREE_SHIPPING_THRESHOLD = 0;
 export const STANDARD_SHIPPING_FEE = 0;
 export const CUSTOM_PACK_SIZE = 3;
 export const CUSTOM_PACK_PRICE = 250;
+export const ORDER_ADDON_PRICE = 20;
+export const ORDER_ADDONS: readonly OrderAddon[] = [
+  {
+    id: 'cleaning_pack',
+    sku: 'ADD-CLEAN-PACK',
+    label: 'Pack Nettoyage',
+    price: ORDER_ADDON_PRICE,
+    includedItems: [
+      'Chiffon de nettoyage',
+      'Liquide de nettoyage',
+      'Boîte',
+    ],
+  },
+] as const;
 export const WHATSAPP_ORDER_PHONE = '212660972451';
 export const WHATSAPP_ORDER_DISPLAY = '+212 660-972451';
 
@@ -476,12 +492,51 @@ export function syncCartCustomPackPrices(
   return changed ? updated : entries;
 }
 
+export function normalizeOrderAddonIds(raw: unknown): OrderAddonId[] {
+  if (!Array.isArray(raw)) return [];
+  const selected = new Set<string>(
+    raw.filter((value): value is string => typeof value === 'string')
+  );
+  return ORDER_ADDONS.filter((addon) => selected.has(addon.id)).map(
+    (addon) => addon.id
+  );
+}
+
+export function toggleOrderAddon(
+  selectedIds: OrderAddonId[],
+  addonId: OrderAddonId
+): OrderAddonId[] {
+  const current = new Set(normalizeOrderAddonIds(selectedIds));
+  if (current.has(addonId)) {
+    current.delete(addonId);
+  } else {
+    current.add(addonId);
+  }
+  return ORDER_ADDONS.filter((addon) => current.has(addon.id)).map(
+    (addon) => addon.id
+  );
+}
+
+export function resolveSelectedOrderAddons(
+  selectedIds: OrderAddonId[] = []
+): OrderAddon[] {
+  const normalized = new Set(normalizeOrderAddonIds(selectedIds));
+  return ORDER_ADDONS.filter((addon) => normalized.has(addon.id)).map(
+    (addon) => ({
+      ...addon,
+      ...(addon.includedItems ? { includedItems: [...addon.includedItems] } : {}),
+    })
+  );
+}
+
 export function computeCartSummary(
   entries: CartEntry[],
-  freeThreshold: number = FREE_SHIPPING_THRESHOLD
+  freeThreshold: number = FREE_SHIPPING_THRESHOLD,
+  selectedAddonIds: OrderAddonId[] = []
 ): {
   totalQuantity: number;
   subtotal: number;
+  addonsTotal: number;
   shippingFee: number;
   total: number;
   amountUntilFreeShipping: number;
@@ -496,15 +551,23 @@ export function computeCartSummary(
     subtotal += entry.item.price * qty;
   }
 
+  const addonsTotal =
+    totalQuantity > 0
+      ? resolveSelectedOrderAddons(selectedAddonIds).reduce(
+          (sum, addon) => sum + addon.price,
+          0
+        )
+      : 0;
   const shippingFee =
     subtotal === 0 || subtotal >= freeThreshold ? 0 : STANDARD_SHIPPING_FEE;
-  const total = subtotal + shippingFee;
+  const total = subtotal + addonsTotal + shippingFee;
   const amountUntilFreeShipping =
     subtotal === 0 ? freeThreshold : Math.max(0, freeThreshold - subtotal);
 
   return {
     totalQuantity,
     subtotal,
+    addonsTotal,
     shippingFee,
     total,
     amountUntilFreeShipping,
@@ -540,9 +603,16 @@ export function validateOrderInput(customer: CheckoutCustomer): ValidationResult
 export function createLocalOrderRecord(
   customer: CheckoutCustomer,
   entries: CartEntry[],
-  orderNumber: string = `MG-${Math.floor(1000 + Math.random() * 9000)}`
+  orderNumber: string = `MG-${Math.floor(1000 + Math.random() * 9000)}`,
+  selectedAddonIds: OrderAddonId[] = []
 ): OrderRecord {
-  const summary = computeCartSummary(entries);
+  const summary = computeCartSummary(
+    entries,
+    FREE_SHIPPING_THRESHOLD,
+    selectedAddonIds
+  );
+  const selectedAddons =
+    summary.totalQuantity > 0 ? resolveSelectedOrderAddons(selectedAddonIds) : [];
   return {
     orderNumber,
     createdAt: new Date().toISOString(),
@@ -565,6 +635,9 @@ export function createLocalOrderRecord(
         ? { packItems: item.packItems }
         : {}),
     })),
+    ...(selectedAddons.length > 0
+      ? { addons: selectedAddons, addonsTotal: summary.addonsTotal }
+      : {}),
     subtotal: summary.subtotal,
     shippingFee: summary.shippingFee,
     total: summary.total,
@@ -601,6 +674,19 @@ export function buildWhatsAppOrderMessage(
   order: OrderRecord,
   localizedNames?: Record<string, string>
 ): string {
+  const addonLines =
+    order.addons && order.addons.length > 0
+      ? [
+          '',
+          'Options:',
+          ...order.addons.flatMap((addon) => {
+            const label = localizedNames?.[addon.id] ?? addon.label;
+            const subItems =
+              addon.includedItems?.map((itemLabel) => `   - ${itemLabel}`) ?? [];
+            return [`• ${label} (+${formatCurrency(addon.price)})`, ...subItems];
+          }),
+        ]
+      : [];
   const lines: string[] = [
     `MAGICOO STORE — Order #${order.orderNumber}`,
     '',
@@ -608,6 +694,7 @@ export function buildWhatsAppOrderMessage(
     ...order.items.flatMap((item) =>
       formatOrderLineForWhatsApp(item, localizedNames)
     ),
+    ...addonLines,
     '',
     `Delivery: Free (Cash on Delivery)`,
     `Total: ${formatCurrency(order.total)}`,

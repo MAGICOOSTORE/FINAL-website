@@ -1,15 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Droplets,
   ExternalLink,
   MessageCircle,
   Minus,
+  Package,
   Plus,
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
-import type { CartEntry, CheckoutCustomer, OrderRecord } from '../types/store';
+import type {
+  CartEntry,
+  CheckoutCustomer,
+  OrderAddonId,
+  OrderRecord,
+} from '../types/store';
 import {
   getDivisionLabel,
   getTranslations,
@@ -25,7 +33,10 @@ import {
   formatCurrency,
   formatCustomPackTitle,
   formatOrderLineForWhatsApp,
+  FREE_SHIPPING_THRESHOLD,
   isCustomPackEntry,
+  ORDER_ADDONS,
+  resolveSelectedOrderAddons,
   validateOrderInput,
   WHATSAPP_ORDER_DISPLAY,
 } from '../utils/storeLogic';
@@ -39,6 +50,8 @@ interface BagDrawerProps {
   theme?: 'neutral' | 'men' | 'women' | 'pochettes' | 'packs';
   isWomenTheme?: boolean;
   backLabel?: string;
+  selectedAddonIds?: OrderAddonId[];
+  onToggleAddon?: (addonId: OrderAddonId) => void;
   onChangeLanguage: (lang: Language) => void;
   onClose: () => void;
   onUpdateQuantity: (id: string, delta: number) => void;
@@ -53,12 +66,32 @@ const INITIAL_CUSTOMER: CheckoutCustomer = {
   city: '',
 };
 
+function CleaningClothIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M4 7c2.5-1.5 5.5 1.5 8 0s5.5 1.5 8 0v10c-2.5 1.5-5.5-1.5-8 0s-5.5-1.5-8 0V7Z" />
+      <path d="M12 7v10" />
+    </svg>
+  );
+}
+
 export function BagDrawer({
   entries,
   lang,
   theme,
   isWomenTheme = false,
   backLabel,
+  selectedAddonIds = [],
+  onToggleAddon,
   onChangeLanguage,
   onClose,
   onUpdateQuantity,
@@ -82,9 +115,17 @@ export function BagDrawer({
   );
 
   const t = getTranslations(lang);
-  const summary = computeCartSummary(entries);
+  const summary = computeCartSummary(
+    entries,
+    FREE_SHIPPING_THRESHOLD,
+    selectedAddonIds
+  );
+  const selectedAddons = resolveSelectedOrderAddons(selectedAddonIds);
   const validationState = validateOrderInput(customer);
   const localizedNamesMap: Record<string, string> = {};
+  for (const addon of ORDER_ADDONS) {
+    localizedNamesMap[addon.id] = t.bag.addons.items[addon.id];
+  }
   for (const entry of entries) {
     if (isCustomPackEntry(entry) && entry.item.packItems?.length) {
       const memberNames = entry.item.packItems.map((member) => {
@@ -100,7 +141,12 @@ export function BagDrawer({
       localizedNamesMap[entry.item.id] = localizeItem(entry.item, lang).name;
     }
   }
-  const pendingOrder = createLocalOrderRecord(customer, entries, draftOrderNumber);
+  const pendingOrder = createLocalOrderRecord(
+    customer,
+    entries,
+    draftOrderNumber,
+    selectedAddonIds
+  );
   const pendingWhatsAppUrl = buildWhatsAppOrderUrl(
     buildWhatsAppOrderMessage(pendingOrder, localizedNamesMap)
   );
@@ -121,6 +167,16 @@ export function BagDrawer({
         localizedNamesMap
       )
     ),
+    ...(selectedAddons.length > 0
+      ? [
+          '',
+          'Options:',
+          ...selectedAddons.flatMap((addon) => [
+            `• ${t.bag.addons.items[addon.id]} (+${formatCurrency(addon.price)})`,
+            ...t.bag.addons.includedItems.map((itemLabel) => `   - ${itemLabel}`),
+          ]),
+        ]
+      : []),
     '',
     `Total: ${formatCurrency(summary.total)}`,
     ...(customer.fullName.trim() ? [`Name: ${customer.fullName.trim()}`] : []),
@@ -392,6 +448,29 @@ export function BagDrawer({
               );
             })}
           </div>
+
+          {confirmedOrder.addons && confirmedOrder.addons.length > 0 && (
+            <div className={`border-t pt-3 space-y-1.5 text-xs ${borderClass}`}>
+              {confirmedOrder.addons.map((addon) => (
+                <div key={addon.id} className="space-y-1">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`font-medium ${primaryText}`}>
+                      {t.bag.addons.items[addon.id]}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className={`font-mono tabular-nums font-medium shrink-0 ${primaryText}`}
+                    >
+                      +{formatCurrency(addon.price)}
+                    </span>
+                  </div>
+                  <p className={`text-[11px] ${secondaryText}`}>
+                    {t.bag.addons.includedItems.join(' · ')}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div
             className={`border-t pt-3 flex items-center justify-between text-sm font-semibold ${borderClass} ${primaryText}`}
@@ -770,13 +849,145 @@ export function BagDrawer({
 
           {/* Right Column: Summary & Checkout Form */}
           <div className={`lg:col-span-5 p-5 md:p-6 space-y-5 ${cardSurface}`}>
-            <div className="space-y-2 text-xs">
+            {/* Optional Pack Nettoyage (+20 DHS bundle) */}
+            {onToggleAddon && (
+              <div
+                role="group"
+                aria-labelledby="order-addons-heading"
+                className="space-y-2.5"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p
+                    id="order-addons-heading"
+                    className={`text-xs font-semibold ${primaryText}`}
+                  >
+                    {t.bag.addons.heading}
+                  </p>
+                  <span className={`text-[11px] font-medium tabular-nums ${secondaryText}`}>
+                    {t.bag.addons.optionalNote}
+                  </span>
+                </div>
+
+                <div>
+                  {ORDER_ADDONS.map((addon) => {
+                    const checked = selectedAddonIds.includes(addon.id);
+                    const activeClasses = isWomen
+                      ? 'border-[#4A1C21] bg-[#4A1C21]/7 text-[#261114] ring-1 ring-[#4A1C21]/15'
+                      : isMen
+                      ? 'border-[#183630] bg-[#183630]/8 text-[#112622] ring-1 ring-[#183630]/15'
+                      : isPochettes
+                      ? 'border-[#263B4A] bg-[#263B4A]/8 text-[#1B2B36] ring-1 ring-[#263B4A]/15'
+                      : 'border-[#2F2219] bg-[#2F2219]/7 text-[#241B15] ring-1 ring-[#2F2219]/15';
+                    const idleClasses = isWomen
+                      ? 'border-[#4A1C21]/15 bg-[#F4EFE2]/45 hover:border-[#4A1C21]/35 text-[#4E3B3A]'
+                      : isMen
+                      ? 'border-[#183630]/15 bg-[#F2EDE3]/50 hover:border-[#183630]/35 text-[#324943]'
+                      : isPochettes
+                      ? 'border-[#263B4A]/15 bg-[#F4EFE4]/50 hover:border-[#263B4A]/35 text-[#3B5160]'
+                      : 'border-[#2F2219]/15 bg-[#F4EEE4]/55 hover:border-[#2F2219]/35 text-[#4B3A2E]';
+                    const checkboxChecked = isWomen
+                      ? 'bg-[#4A1C21] border-[#4A1C21] text-[#F7F3E9]'
+                      : isMen
+                      ? 'bg-[#183630] border-[#183630] text-[#E5C690]'
+                      : isPochettes
+                      ? 'bg-[#263B4A] border-[#263B4A] text-[#F4EFE4]'
+                      : 'bg-[#2F2219] border-[#2F2219] text-[#E5C690]';
+                    const checkboxIdle = isWomen
+                      ? 'border-[#4A1C21]/35 bg-[#FBF9F3]'
+                      : isMen
+                      ? 'border-[#183630]/35 bg-[#FAF8F4]'
+                      : isPochettes
+                      ? 'border-[#263B4A]/35 bg-[#FAF7F0]'
+                      : 'border-[#2F2219]/35 bg-[#FAF6EE]';
+
+                    const includedIcons = [CleaningClothIcon, Droplets, Package];
+
+                    return (
+                      <button
+                        key={addon.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        data-testid={`addon-option-${addon.id}`}
+                        onClick={() => onToggleAddon(addon.id)}
+                        className={`w-full min-h-[48px] px-3.5 py-3 border transition-all flex flex-col gap-2 text-start cursor-pointer active:scale-[0.99] ${
+                          isWomen ? 'rounded-lg' : 'rounded-xl'
+                        } ${checked ? activeClasses : idleClasses}`}
+                      >
+                        <div className="w-full flex items-center justify-between gap-3">
+                          <span className="inline-flex items-center gap-2.5 min-w-0">
+                            <span
+                              aria-hidden="true"
+                              className={`w-4 h-4 rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${
+                                checked ? checkboxChecked : checkboxIdle
+                              }`}
+                            >
+                              {checked && <Check className="w-3 h-3 stroke-[2.8]" />}
+                            </span>
+                            <span className="text-xs font-semibold truncate">
+                              {t.bag.addons.items[addon.id]}
+                            </span>
+                          </span>
+                          <span
+                            dir="ltr"
+                            className={`shrink-0 font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                              checked ? primaryText : secondaryText
+                            }`}
+                          >
+                            +{formatCurrency(addon.price)}
+                          </span>
+                        </div>
+
+                        <ul
+                          className={`ps-6.5 space-y-1 text-[11px] leading-snug ${
+                            checked ? primaryText : secondaryText
+                          }`}
+                        >
+                          {t.bag.addons.includedItems.map((itemLabel, idx) => {
+                            const ItemIcon = includedIcons[idx] ?? Package;
+                            return (
+                              <li
+                                key={itemLabel}
+                                className="flex items-center gap-2"
+                              >
+                                <ItemIcon
+                                  className="w-3 h-3 shrink-0 opacity-75"
+                                  aria-hidden="true"
+                                />
+                                <span>{itemLabel}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div
+              className={`space-y-2 text-xs ${
+                onToggleAddon ? `border-t pt-4 ${borderClass}` : ''
+              }`}
+            >
               <div className={`flex justify-between ${bodyText}`}>
                 <span>{t.bag.subtotal}</span>
                 <span dir="ltr" className="font-mono tabular-nums">
                   {formatCurrency(summary.subtotal)}
                 </span>
               </div>
+              {summary.addonsTotal > 0 && (
+                <div
+                  data-testid="summary-addons-row"
+                  className={`flex justify-between ${bodyText}`}
+                >
+                  <span>{t.bag.addons.summaryLabel}</span>
+                  <span dir="ltr" className="font-mono tabular-nums">
+                    +{formatCurrency(summary.addonsTotal)}
+                  </span>
+                </div>
+              )}
               <div className={`flex justify-between ${bodyText}`}>
                 <span>{t.bag.delivery}</span>
                 <span
@@ -793,6 +1004,7 @@ export function BagDrawer({
                 </span>
               </div>
               <div
+                data-testid="summary-total-row"
                 className={`border-t pt-3 flex justify-between text-sm font-semibold ${borderClass} ${primaryText}`}
               >
                 <span>{t.bag.totalCod}</span>

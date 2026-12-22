@@ -1,6 +1,7 @@
 import type {
   AccessoryItem,
   CheckoutCustomer,
+  OrderAddonId,
   StoreCollection,
 } from '../types/store';
 
@@ -213,6 +214,14 @@ export interface TranslationBundle {
     supportContactSoon: string;
     deliveryRecipient: string;
     continueBrowsing: string;
+    addons: {
+      heading: string;
+      optionalNote: string;
+      summaryLabel: string;
+      packTitle: string;
+      includedItems: string[];
+      items: Record<OrderAddonId, string>;
+    };
     validationErrors: Record<keyof CheckoutCustomer, string>;
   };
   packTabs: {
@@ -451,6 +460,16 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       supportContactSoon: 'Our support team will contact you soon to confirm your delivery.',
       deliveryRecipient: 'Delivery Recipient',
       continueBrowsing: 'Continue Browsing',
+      addons: {
+        heading: 'Optional Pack',
+        optionalNote: '+20 DHS',
+        summaryLabel: 'Cleaning Pack',
+        packTitle: 'Cleaning Pack',
+        includedItems: ['Chiffon de nettoyage', 'Liquide de nettoyage', 'Boîte'],
+        items: {
+          cleaning_pack: 'Cleaning Pack',
+        },
+      },
       validationErrors: {
         fullName: 'Please enter your full name.',
         phone: 'Please enter a valid contact phone number.',
@@ -716,6 +735,16 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       supportContactSoon: 'Notre service client vous contactera très prochainement pour confirmer votre livraison.',
       deliveryRecipient: 'Destinataire de livraison',
       continueBrowsing: 'Continuer la visite',
+      addons: {
+        heading: 'Option en plus',
+        optionalNote: '+20 DHS',
+        summaryLabel: 'Pack Nettoyage',
+        packTitle: 'Pack Nettoyage',
+        includedItems: ['Chiffon de nettoyage', 'Liquide de nettoyage', 'Boîte'],
+        items: {
+          cleaning_pack: 'Pack Nettoyage',
+        },
+      },
       validationErrors: {
         fullName: 'Veuillez saisir votre nom complet.',
         phone: 'Veuillez saisir un numéro de téléphone valide.',
@@ -1326,6 +1355,16 @@ const BUNDLES: Record<Language, TranslationBundle> = {
       supportContactSoon: 'سيتواصل معك فريق الدعم قريباً لتأكيد التوصيل.',
       deliveryRecipient: 'المستلم',
       continueBrowsing: 'مواصلة التسوق',
+      addons: {
+        heading: 'إضافة اختيارية',
+        optionalNote: '+20 درهم',
+        summaryLabel: 'باقة التنظيف',
+        packTitle: 'باقة التنظيف',
+        includedItems: ['منديل تنظيف', 'سائل تنظيف', 'علبة'],
+        items: {
+          cleaning_pack: 'باقة التنظيف',
+        },
+      },
       validationErrors: {
         fullName: 'يرجى إدخال الاسم الكامل.',
         phone: 'يرجى إدخال رقم هاتف صحيح.',

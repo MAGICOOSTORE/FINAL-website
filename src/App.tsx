@@ -10,6 +10,7 @@ import { TopBar } from './components/TopBar';
 import type {
   AccessoryItem,
   CartEntry,
+  OrderAddonId,
   OrderRecord,
   PriceSortOrder,
   StoreCollection,
@@ -37,12 +38,15 @@ import {
   getCategoriesForItems,
   getSubCategoriesForItems,
   itemBelongsToDivision,
+  normalizeOrderAddonIds,
   parseStoreFromSearch,
   syncCartCustomPackPrices,
+  toggleOrderAddon,
 } from './utils/storeLogic';
 
 const FLOW_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const LANGUAGE_PREFERENCE_STORAGE_KEY = 'magicoo_lang_preference';
+const ORDER_ADDONS_STORAGE_KEY = 'magicoo_order_addons';
 
 function getInitialLanguage(): Language {
   let stored: string | null = null;
@@ -176,6 +180,17 @@ export default function App() {
   const [promoOnly, setPromoOnly] = useState(false);
   const [priceSort, setPriceSort] = useState<PriceSortOrder>('default');
   const [packsTab, setPacksTab] = useState<'ready' | 'custom'>('ready');
+  const [selectedAddonIds, setSelectedAddonIds] = useState<OrderAddonId[]>(() => {
+    try {
+      const stored = window.localStorage.getItem(ORDER_ADDONS_STORAGE_KEY);
+      if (stored) {
+        return normalizeOrderAddonIds(JSON.parse(stored));
+      }
+    } catch {
+      // Ignore storage access restrictions
+    }
+    return [];
+  });
 
   const t = getTranslations(lang);
   const dir = getDirection(lang);
@@ -193,6 +208,17 @@ export default function App() {
       // Ignore storage access restrictions
     }
   }, [cart]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        ORDER_ADDONS_STORAGE_KEY,
+        JSON.stringify(selectedAddonIds)
+      );
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }, [selectedAddonIds]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -404,17 +430,23 @@ export default function App() {
     setCart((prev) => prev.filter((entry) => entry.item.id !== id));
   };
 
+  const handleToggleAddon = (addonId: OrderAddonId) => {
+    setSelectedAddonIds((prev) => toggleOrderAddon(prev, addonId));
+  };
+
   const handleOrderComplete = (_order: OrderRecord) => {
     setCart([]);
+    setSelectedAddonIds([]);
     try {
       window.localStorage.removeItem('magicoo_cart');
       window.localStorage.removeItem('sera_cart');
+      window.localStorage.removeItem(ORDER_ADDONS_STORAGE_KEY);
     } catch {
       // Ignore storage access restrictions
     }
   };
 
-  const cartSummary = computeCartSummary(cart);
+  const cartSummary = computeCartSummary(cart, undefined, selectedAddonIds);
   const inspectedEffectiveDivision =
     inspectedItem &&
     activeView !== 'gateway' &&
@@ -558,6 +590,8 @@ export default function App() {
                 onClose={closeSubPage}
                 onUpdateQuantity={handleUpdateQuantity}
                 onRemoveItem={handleRemoveItem}
+                selectedAddonIds={selectedAddonIds}
+                onToggleAddon={handleToggleAddon}
                 onOrderComplete={handleOrderComplete}
               />
             </motion.div>

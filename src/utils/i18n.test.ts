@@ -177,4 +177,20 @@ test('all language bundles expose complete UI strings and validation errors', ()
   assert.equal(fr.packTabs.progressComplete(320, 4), '4/4 : Pack complet à 320 DHS !');
   assert.equal(fr.packTabs.packBadgeLabel(4), 'Pack · 4 produits');
   assert.equal(fr.packTabs.addPackCta(250), 'Ajouter le Pack au Panier (250 DHS)');
+
+  for (const lang of ['en', 'fr', 'ar'] as const) {
+    const t = getTranslations(lang);
+    assert.ok(t.bag.addons.heading.length > 0);
+    assert.ok(t.bag.addons.optionalNote.length > 0);
+    assert.ok(t.bag.addons.summaryLabel.length > 0);
+    assert.ok(t.bag.addons.packTitle.length > 0);
+    assert.equal(t.bag.addons.includedItems.length, 3);
+    assert.ok(t.bag.addons.items.cleaning_pack.length > 0);
+  }
+  assert.equal(fr.bag.addons.items.cleaning_pack, 'Pack Nettoyage');
+  assert.deepEqual(fr.bag.addons.includedItems, [
+    'Chiffon de nettoyage',
+    'Liquide de nettoyage',
+    'Boîte',
+  ]);
 });

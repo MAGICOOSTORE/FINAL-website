@@ -13,7 +13,12 @@ import {
   CUSTOM_PACK_SIZE,
   normalizeCustomPackPrice,
   normalizeCustomPackQty,
+  normalizeOrderAddonIds,
+  ORDER_ADDON_PRICE,
+  ORDER_ADDONS,
+  resolveSelectedOrderAddons,
   syncCartCustomPackPrices,
+  toggleOrderAddon,
   filterStoreItems,
   formatCurrency,
   formatCustomPackTitle,
@@ -498,6 +503,79 @@ test('dynamic custom pack pricing updates cart entries, totals, WhatsApp output,
   assert.equal(syncedQty4[0].item.price, 220); // 3-item pack untouched
   assert.equal(syncedQty4[1].item.price, 300); // 4-item pack updated
   assert.equal(syncedQty4[2], regularEntry);
+});
+
+test('optional Pack Nettoyage bundle adds +20 DHS total including cloth, liquid, and box', () => {
+  assert.equal(ORDER_ADDON_PRICE, 20);
+  assert.deepEqual(
+    ORDER_ADDONS.map((a) => a.id),
+    ['cleaning_pack']
+  );
+  assert.deepEqual(ORDER_ADDONS[0].includedItems, [
+    'Chiffon de nettoyage',
+    'Liquide de nettoyage',
+    'Boîte',
+  ]);
+
+  // Normalization filters invalid/legacy entries and preserves canonical pack id
+  assert.deepEqual(
+    normalizeOrderAddonIds(['cleaning_pack', 'invalid', 'cleaning_pack', 123]),
+    ['cleaning_pack']
+  );
+  assert.deepEqual(normalizeOrderAddonIds(null), []);
+
+  // Toggle turns Pack Nettoyage on/off
+  let selected = toggleOrderAddon([], 'cleaning_pack');
+  assert.deepEqual(selected, ['cleaning_pack']);
+  assert.equal(resolveSelectedOrderAddons(selected).length, 1);
+
+  const entry: CartEntry = { item: sampleMenItems[0], quantity: 1 };
+  const baseSummary = computeCartSummary([entry]);
+  assert.equal(baseSummary.addonsTotal, 0);
+  assert.equal(baseSummary.total, baseSummary.subtotal);
+
+  // Add-on does not charge on an empty cart
+  const emptySummary = computeCartSummary([], 0, ['cleaning_pack']);
+  assert.equal(emptySummary.addonsTotal, 0);
+  assert.equal(emptySummary.total, 0);
+
+  // Pack Nettoyage selected = single +20 DHS charge covering all 3 items
+  const withPack = computeCartSummary([entry], 0, selected);
+  assert.equal(withPack.addonsTotal, 20);
+  assert.equal(withPack.total, baseSummary.subtotal + 20);
+
+  // Toggling off resets to base subtotal
+  selected = toggleOrderAddon(selected, 'cleaning_pack');
+  assert.deepEqual(selected, []);
+  const withoutPack = computeCartSummary([entry], 0, selected);
+  assert.equal(withoutPack.addonsTotal, 0);
+  assert.equal(withoutPack.total, baseSummary.subtotal);
+
+  const order = createLocalOrderRecord(
+    {
+      fullName: 'Salma Idrissi',
+      phone: '0660972451',
+      address: '12 Boulevard Zerktouni',
+      city: 'Casablanca',
+    },
+    [entry],
+    'MG-7001',
+    ['cleaning_pack']
+  );
+  assert.equal(order.addonsTotal, 20);
+  assert.equal(order.total, baseSummary.subtotal + 20);
+  assert.deepEqual(
+    order.addons?.map((a) => a.label),
+    ['Pack Nettoyage']
+  );
+
+  const whatsapp = buildWhatsAppOrderMessage(order);
+  assert.ok(whatsapp.includes('Options:'));
+  assert.ok(whatsapp.includes('Pack Nettoyage (+20 MAD)'));
+  assert.ok(whatsapp.includes('Chiffon de nettoyage'));
+  assert.ok(whatsapp.includes('Liquide de nettoyage'));
+  assert.ok(whatsapp.includes('Boîte'));
+  assert.ok(whatsapp.includes(`Total: ${formatCurrency(order.total)}`));
 });
 
 
